@@ -1,41 +1,30 @@
+
 <?php
 
-/**
- * =====================================================
- * AIM CRM - LOGIN PAGE
- * PT ASIATEK INDO MAKMUR
- * =====================================================
- */
+// AIM CRM - LOAD CONFIGURATION
 
-// Session security
-$isHttps = !empty($_SERVER['HTTPS']) &&
-           $_SERVER['HTTPS'] !== 'off';
+$configPath = __DIR__ . DIRECTORY_SEPARATOR
+            . 'config' . DIRECTORY_SEPARATOR
+            . 'config.php';
 
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path' => '/',
-    'secure' => $isHttps,
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
-
-session_start();
-
-// Load database configuration
-$configPath = __DIR__ . '/config/config.php';
-
-if (!file_exists($configPath)) {
+if (!is_file($configPath)) {
     http_response_code(500);
-    exit('File konfigurasi database tidak ditemukan. Periksa folder pss/config/config.php.');
+
+    exit(
+        'CONFIG NOT FOUND. Path yang dicari: ' .
+        htmlspecialchars($configPath, ENT_QUOTES, 'UTF-8')
+    );
 }
 
 require_once $configPath;
 
+// Pastikan koneksi PDO tersedia
 if (!isset($pdo) || !($pdo instanceof PDO)) {
-    error_log('AIM CRM: Variabel koneksi $pdo tidak ditemukan dari config.php.');
     http_response_code(500);
-    exit('Koneksi database belum tersedia. Periksa config/config.php.');
+    exit('Koneksi database PDO belum tersedia.');
 }
+
+// Lanjutkan session dan proses login
 
 // Redirect jika sudah login
 if (isset($_SESSION['user_id'])) {
