@@ -198,8 +198,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <img src="images/logo.png"
                      alt="AIM Logo">
 
-                <h1>CRM</h1>
-
             </div>
 
             <div class="welcome">
