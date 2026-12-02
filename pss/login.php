@@ -1,7 +1,7 @@
 
 <?php
 
-// AIM CRM - LOAD CONFIGURATION
+// AIM PSS - LOAD CONFIGURATION
 
 $configPath = __DIR__ . DIRECTORY_SEPARATOR
             . 'config' . DIRECTORY_SEPARATOR
@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } catch (PDOException $e) {
 
-                error_log('AIM CRM Login Error: ' . $e->getMessage());
+                error_log('AIM PSS Login Error: ' . $e->getMessage());
 
                 $error = 'Terjadi kesalahan sistem. Silakan coba kembali.';
 
@@ -154,7 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Login | AIM CRM</title>
+    <title>Login | AIM PSS</title>
+
+    <!-- FAVICON AIM -->
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="shortcut icon" type="image/png" href="images/logo.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -176,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="company-footer">
 
-            <h3>AIM CRM SYSTEM</h3>
+            <h3>AIM PSS SYSTEM</h3>
 
             <p>
                 Integrated Business & Sales Management
@@ -321,7 +325,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <br>
 
-                AIM CRM System. All Rights Reserved.
+                AIM PSS System. All Rights Reserved.
 
             </div>
 
