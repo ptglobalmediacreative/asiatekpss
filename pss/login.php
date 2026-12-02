@@ -174,17 +174,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="left-panel">
 
-        <div class="company-brand">
-
-            <img src="images/logo.png"
-                 alt="AIM Logo">
-
-            <h2>PT ASIATEK INDO MAKMUR</h2>
-
-            <div class="gold-line"></div>
-
-        </div>
-
         <div class="company-footer">
 
             <h3>AIM CRM SYSTEM</h3>
