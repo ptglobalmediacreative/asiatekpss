@@ -1,4 +1,3 @@
-
 <?php
 
 /**
@@ -23,14 +22,20 @@ session_set_cookie_params([
 session_start();
 
 // Load database configuration
-$configPath = dirname(__DIR__, 4) . '/config/config.php';
+$configPath = __DIR__ . '/config/config.php';
 
 if (!file_exists($configPath)) {
     http_response_code(500);
-    exit('File konfigurasi database tidak ditemukan.');
+    exit('File konfigurasi database tidak ditemukan. Periksa folder pss/config/config.php.');
 }
 
 require_once $configPath;
+
+if (!isset($pdo) || !($pdo instanceof PDO)) {
+    error_log('AIM CRM: Variabel koneksi $pdo tidak ditemukan dari config.php.');
+    http_response_code(500);
+    exit('Koneksi database belum tersedia. Periksa config/config.php.');
+}
 
 // Redirect jika sudah login
 if (isset($_SESSION['user_id'])) {
@@ -54,7 +59,13 @@ if (!isset($_SESSION['login_locked_until'])) {
     $_SESSION['login_locked_until'] = 0;
 }
 
-$locked = time() < $_SESSION['login_locked_until'];
+$locked = time() < (int) $_SESSION['login_locked_until'];
+
+if ($locked) {
+    $remaining = (int) $_SESSION['login_locked_until'] - time();
+    $minutes = max(1, (int) ceil($remaining / 60));
+    $error = 'Terlalu banyak percobaan login. Silakan coba kembali dalam ' . $minutes . ' menit.';
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -193,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     rgba(5, 25, 50, 0.25),
                     rgba(5, 25, 50, 0.05)
                 ),
-                url('/images/bglogin.png');
+                url('images/bglogin.png');
 
             background-size: cover;
             background-position: center;
@@ -531,7 +542,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="company-brand">
 
-            <img src="/images/logo.png"
+            <img src="images/logo.png"
                  alt="AIM Logo">
 
             <h2>PT ASIATEK INDO MAKMUR</h2>
@@ -561,7 +572,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="logo-wrapper">
 
-                <img src="/images/logo.png"
+                <img src="images/logo.png"
                      alt="AIM Logo">
 
                 <h1>CRM</h1>
