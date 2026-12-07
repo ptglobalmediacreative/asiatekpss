@@ -199,7 +199,7 @@ foreach ($accounts as $account) {
                             <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>">
                                 <td><?= $i + 1 ?></td>
                                 <td><span class="customer-id-badge"><?= h($a['customer_id'] ?? '-') ?></span></td>
-                                <td><div class="um-person"><span class="um-avatar"><?= h(strtoupper(substr((string)$a['company_name'], 0, 1))) ?></span><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
+                                <td><div class="um-person"><?= h(strtoupper(substr((string)$a['company_name'], 0, 1))) ?></span><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
                                 <td><span class="um-role"><?= h($a['customer_type']) ?></span></td>
                                 <td><?= h($a['business_sector'] === 'Lainnya' && !empty($a['business_sector_other']) ? 'Lainnya: ' . $a['business_sector_other'] : $a['business_sector']) ?></td>
                                 <td><?= h($a['business_type_detail']) ?></td>
