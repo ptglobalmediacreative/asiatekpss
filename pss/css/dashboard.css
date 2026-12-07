@@ -1026,3 +1026,59 @@ input {
     line-height: 1.5;
   }
 }
+
+/* KPI cards: clean white default, blue highlight only on hover */
+.kpi-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.kpi-card {
+  background: #fff !important;
+  border: 1px solid #eceef2 !important;
+  color: var(--ink) !important;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.kpi-card.featured {
+  background: #fff !important;
+  border-color: #eceef2 !important;
+  color: var(--ink) !important;
+}
+.kpi-card:hover {
+  background: linear-gradient(135deg, #515bea, #4652e4) !important;
+  border-color: #515bea !important;
+  box-shadow: 0 9px 22px #4d57e833;
+  transform: translateY(-3px);
+}
+.kpi-card:hover .kpi-label,
+.kpi-card:hover .kpi-foot,
+.kpi-card:hover strong,
+.kpi-card:hover strong small,
+.kpi-card:hover .more-button {
+  color: #fff !important;
+}
+.kpi-card:hover .kpi-icon {
+  box-shadow: 0 3px 10px #18203a24;
+}
+.icon-purple {
+  background: #8b6be8;
+  color: #fff;
+}
+@media (max-width: 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

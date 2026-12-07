@@ -42,7 +42,7 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
-    <link rel="stylesheet" href="css/dashboard.css?v=2.0">
+    <link rel="stylesheet" href="css/dashboard.css?v=3.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -129,30 +129,55 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
                 </div>
             </section>
 
-            <section class="kpi-grid" aria-label="Ringkasan bisnis">
+            <section class="kpi-grid" aria-label="Business overview">
                 <article class="kpi-card">
-                    <div class="kpi-card-top"><span class="kpi-icon icon-indigo"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span><button class="more-button" type="button" aria-label="Lainnya">⋮</button></div>
-                    <span class="kpi-label">Total Penjualan</span>
+                    <div class="kpi-card-top">
+                        <span class="kpi-icon icon-indigo"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span>
+                        <button class="more-button" type="button" aria-label="Lainnya">⋮</button>
+                    </div>
+                    <span class="kpi-label">Total Sales</span>
                     <strong>—</strong>
-                    <span class="kpi-foot">Nilai penjualan pada periode berjalan</span>
+                    <span class="kpi-foot">Total nilai penjualan</span>
                 </article>
-                <article class="kpi-card featured">
-                    <div class="kpi-card-top"><span class="kpi-icon icon-yellow"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v1"/></svg></span><button class="more-button" type="button" aria-label="Lainnya">⋮</button></div>
-                    <span class="kpi-label">Total Pipeline</span>
+
+                <article class="kpi-card">
+                    <div class="kpi-card-top">
+                        <span class="kpi-icon icon-yellow"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v1"/></svg></span>
+                        <button class="more-button" type="button" aria-label="Lainnya">⋮</button>
+                    </div>
+                    <span class="kpi-label">New Customer</span>
                     <strong>—</strong>
-                    <span class="kpi-foot">Potensi nilai prospek aktif</span>
+                    <span class="kpi-foot">Customer baru terdaftar</span>
                 </article>
+
                 <article class="kpi-card">
-                    <div class="kpi-card-top"><span class="kpi-icon icon-coral"><svg viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8zM9 8V6a3 3 0 0 1 6 0v2M9 13h6"/></svg></span><button class="more-button" type="button" aria-label="Lainnya">⋮</button></div>
-                    <span class="kpi-label">Unit Terjual</span>
-                    <strong>— <small>Unit</small></strong>
-                    <span class="kpi-foot">Jumlah unit pada transaksi penjualan</span>
+                    <div class="kpi-card-top">
+                        <span class="kpi-icon icon-coral"><svg viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8zM9 8V6a3 3 0 0 1 6 0v2M9 13h6"/></svg></span>
+                        <button class="more-button" type="button" aria-label="Lainnya">⋮</button>
+                    </div>
+                    <span class="kpi-label">Total Order</span>
+                    <strong>—</strong>
+                    <span class="kpi-foot">Jumlah order yang tercatat</span>
                 </article>
+
                 <article class="kpi-card">
-                    <div class="kpi-card-top"><span class="kpi-icon icon-cyan"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5M8 16h3"/></svg></span><button class="more-button" type="button" aria-label="Lainnya">⋮</button></div>
-                    <span class="kpi-label">Total Quotation</span>
-                    <strong>— <small>Dokumen</small></strong>
-                    <span class="kpi-foot">Quotation yang dibuat pada periode ini</span>
+                    <div class="kpi-card-top">
+                        <span class="kpi-icon icon-cyan"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.7-2.2-3-5-3s-5 1.3-5 3 2.2 3 5 3 5 1.3 5 3-2.2 3-5 3-5-1.3-5-3"/></svg></span>
+                        <button class="more-button" type="button" aria-label="Lainnya">⋮</button>
+                    </div>
+                    <span class="kpi-label">Total Earning</span>
+                    <strong>—</strong>
+                    <span class="kpi-foot">Total pendapatan penjualan</span>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-card-top">
+                        <span class="kpi-icon icon-purple"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 8h5M18.5 5.5v5M17 15h4"/></svg></span>
+                        <button class="more-button" type="button" aria-label="Lainnya">⋮</button>
+                    </div>
+                    <span class="kpi-label">Total Customer</span>
+                    <strong>—</strong>
+                    <span class="kpi-foot">Seluruh customer terdaftar</span>
                 </article>
             </section>
 
