@@ -188,11 +188,11 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
-                            <tr><td colspan="13" class="um-empty">Belum ada data account.</td></tr>
+                            <tr><td colspan="9" class="um-empty">Belum ada data account.</td></tr>
                         <?php else: foreach ($accounts as $i => $a):
                             $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '']));
                         ?>
@@ -205,10 +205,6 @@ foreach ($accounts as $account) {
                                 <td><?= h($a['business_type_detail']) ?></td>
                                 <td><?= h($a['city']) ?></td>
                                 <td><?= h($a['province'] ?? '') ?></td>
-                                <td><?= h($a['annual_purchase_potential'] ?? '') ?></td>
-                                <td><?= h($a['current_supplier'] ?? '') ?></td>
-                                <td><?= h($a['pic_name']) ?></td>
-                                <td><?= h($a['pic_phone']) ?></td>
                                 <td class="um-action-cell">
                                     <div class="um-row-actions">
                                         <button type="button" class="um-icon-action js-edit-account" title="Edit" aria-label="Edit account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
@@ -389,7 +385,7 @@ foreach ($accounts as $account) {
         tbody.querySelector('.um-empty-row')?.remove();
         if (!rows.length && allRows.length > 0) {
             const tr = document.createElement('tr'); tr.className = 'um-empty-row';
-            tr.innerHTML = '<td colspan="13" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
+            tr.innerHTML = '<td colspan="9" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);
         }
         rowCount.textContent = `of ${rows.length} accounts`;
@@ -419,7 +415,11 @@ foreach ($accounts as $account) {
     document.querySelectorAll('.js-detail-account').forEach(btn => btn.addEventListener('click', () => {
         const a = JSON.parse(btn.dataset.account || '{}');
         const detailAccount = {...a, company_business_type: [a.company_name, a.business_type].filter(Boolean).join(', ')};
-        const visibleFields = fields.filter(([label]) => !(label === 'Sektor Usaha Lainnya' && a.business_sector !== 'Lainnya'));
+        const visibleFields = fields.slice();
+        if (a.business_sector === 'Lainnya') {
+            const sectorIndex = visibleFields.findIndex(([label]) => label === 'Sektor Usaha');
+            visibleFields.splice(sectorIndex + 1, 0, ['Sektor Usaha Lainnya','business_sector_other']);
+        }
         document.getElementById('detailAccountContent').innerHTML = visibleFields.map(([label,key]) =>
             `<div class="um-detail-item ${key === 'full_address' ? 'um-full' : ''}"><span>${esc(label)}</span><strong>${esc(detailAccount[key] || '-')}</strong></div>`
         ).join('') + `<div class="um-detail-item um-full"><span>Dokumen NPWP</span>${a.npwp_file ? `<a class="um-document-link" href="uploads/npwp/${encodeURIComponent(a.npwp_file)}" target="_blank" rel="noopener">Lihat Dokumen NPWP</a>` : '<strong>-</strong>'}</div>`;

@@ -830,3 +830,34 @@ body.um-modal-open {
     flex-direction: column;
   }
 }
+
+/* Account table: compact columns and centered alignment */
+.account-table {
+  min-width: 1080px;
+}
+.account-table th,
+.account-table td {
+  text-align: center !important;
+  vertical-align: middle;
+}
+.account-table .um-person {
+  justify-content: center;
+  min-width: 0;
+  width: 100%;
+}
+.account-table .um-person strong {
+  white-space: normal;
+  text-align: center;
+}
+.account-table .customer-id-badge,
+.account-table .um-role {
+  margin-inline: auto;
+}
+.account-table .um-row-actions {
+  justify-content: center;
+}
+@media (max-width: 700px) {
+  .account-table {
+    min-width: 1020px;
+  }
+}
