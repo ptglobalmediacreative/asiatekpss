@@ -176,7 +176,7 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Nama Perusahaan</th><th>Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Supplier Saat Ini</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Nama Perusahaan</th><th>Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
@@ -240,7 +240,7 @@ foreach ($accounts as $account) {
                 <label>Kota <em>*</em><input name="city" maxlength="100" required value="<?= h($old['city']) ?>" placeholder="Nama kota"></label>
                 <label>Provinsi <em>*</em><input name="province" maxlength="100" required value="<?= h($old['province']) ?>" placeholder="Nama provinsi"></label>
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" maxlength="120" required value="<?= h($old['annual_purchase_potential']) ?>" placeholder="Contoh: 2 unit / tahun"></label>
-                <label>Supplier Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama supplier saat ini"></label>
+                <label>Supplier Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama kompetitor saat ini"></label>
                 <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" rows="2" required placeholder="Alamat lengkap perusahaan"><?= h($old['full_address']) ?></textarea></label>
                 <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
                 <label>Nama PIC <em>*</em><input name="pic_name" maxlength="150" required value="<?= h($old['pic_name']) ?>" placeholder="Nama PIC"></label>
