@@ -204,7 +204,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="css/users.css?v=5.0">
+    <link rel="stylesheet" href="css/users.css?v=6.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -245,16 +245,12 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                     <h1>User Management</h1>
                     <p>Kelola akun pengguna yang memiliki akses ke sistem AIM PSS.</p>
                 </div>
-                <a class="um-back" href="dashboard.php">← Dashboard</a>
             </div>
 
             <?php if ($success): ?><div class="um-notice success"><?= h($success) ?></div><?php endif; ?>
             <?php if ($error): ?><div class="um-notice error"><?= h($error) ?></div><?php endif; ?>
 
-            <section class="um-summary">
-                <article class="um-summary-card"><span class="um-summary-icon">♙</span><div><small>Total User</small><strong><?= number_format($totalUsers) ?></strong></div></article>
-                <article class="um-summary-card"><span class="um-summary-icon">✓</span><div><small>User Aktif</small><strong><?= number_format($activeUsers) ?></strong></div></article>
-            </section>
+            
 
             <section class="um-card um-list-card">
                 <div class="um-card-title um-list-heading">
@@ -287,42 +283,43 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                     </form>
                 </section>
             </div>
-            <section class="um-card">
-                <div class="um-card-title">
-                    <div><h2>Daftar Pengguna</h2><p>Daftar akun yang sudah terdaftar di AIM PSS.</p></div>
-                    <span class="um-count"><?= number_format($totalUsers) ?> pengguna</span>
-                </div>
-                <div class="um-table-wrap">
-                    <table class="um-table">
-                        <thead><tr><th>Nama &amp; Username</th><th>No. Identitas</th><th>Jabatan</th><th>Kontak</th><th>Role Sistem</th><th>Status</th><th class="um-action-head">Aksi</th></tr></thead>
-                        <tbody>
-                        <?php if (!$users): ?>
-                            <tr><td colspan="7" class="um-empty">Belum ada data pengguna.</td></tr>
-                        <?php else: ?>
-                            <?php foreach ($users as $u): ?>
-                                <tr>
-                                    <td><b><?= h($u['full_name']) ?></b><small>@<?= h($u['username']) ?></small></td>
-                                    <td><?= h($u['employee_id'] ?: '-') ?></td>
-                                    <td><?= h($u['position'] ?: '-') ?></td>
-                                    <td><?= h($u['phone'] ?: '-') ?><small><?= h($u['email'] ?: '') ?></small></td>
-                                    <td><span class="um-role"><?= h(ucwords((string) $u['role'])) ?></span></td>
-                                    <td><span class="um-status <?= (int) $u['is_active'] === 1 ? 'active' : 'inactive' ?>"><?= (int) $u['is_active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
-                                    <td class="um-action-cell">
-                                        <div class="um-row-actions">
-                                            <button type="button" class="um-action-btn detail js-detail-user"
-                                                data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Detail</button>
-                                            <button type="button" class="um-action-btn edit js-edit-user"
-                                                data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Edit</button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            <p class="um-footnote">Catatan: pembuatan akun dari halaman ini memberikan role sistem Sales. Pengaturan hak akses administrator tetap dibatasi untuk akun administrator.</p>
+            <section class="um-card um-users-card">
+<div class="um-toolbar">
+ <div class="um-toolbar-left">
+  <label class="um-search"><span>⌕</span><input type="search" id="userSearch" placeholder="Search name, email, username..."></label>
+  <select id="roleFilter" class="um-filter"><option value="">Semua Role</option><option value="admin">Admin</option><option value="sales">Sales</option><option value="user">User</option></select>
+  <select id="statusFilter" class="um-filter"><option value="">Semua Status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+  <select id="dateFilter" class="um-filter"><option value="">Semua Tanggal</option><option value="30">30 Hari Terakhir</option><option value="90">90 Hari Terakhir</option><option value="365">1 Tahun Terakhir</option></select>
+ </div>
+ <div class="um-toolbar-right"><button type="button" class="um-export" id="exportUsers">⇧ Export</button><button type="button" class="um-primary" id="openCreateModal">＋ Add User</button></div>
+</div>
+<div class="um-table-wrap"><table class="um-table" id="usersTable">
+<thead><tr><th class="um-check-col"><input type="checkbox" id="selectAllUsers" aria-label="Pilih semua"></th><th>Full Name</th><th>Email</th><th>Username</th><th>Status</th><th>Role</th><th>Joined Date</th><th>Last Active</th><th class="um-action-head">Actions</th></tr></thead>
+<tbody id="usersTableBody">
+<?php if (!$users): ?><tr><td colspan="9" class="um-empty">Belum ada data pengguna.</td></tr>
+<?php else: foreach ($users as $u):
+ $joinedTimestamp = !empty($u['created_at']) ? strtotime((string)$u['created_at']) : false;
+ $joinedLabel = $joinedTimestamp ? date('d M Y', $joinedTimestamp) : '-';
+ $statusKey = (int)$u['is_active'] === 1 ? 'active' : 'inactive';
+ $initials = strtoupper(substr((string)($u['full_name'] ?? 'U'), 0, 1));
+?>
+<tr data-search="<?= h(strtolower(($u['full_name'] ?? '').' '.($u['email'] ?? '').' '.($u['username'] ?? ''))) ?>" data-role="<?= h(strtolower((string)$u['role'])) ?>" data-status="<?= h($statusKey) ?>" data-date="<?= h($joinedTimestamp ? date('Y-m-d',$joinedTimestamp) : '') ?>">
+ <td class="um-check-col"><input type="checkbox" class="row-user-check" aria-label="Pilih pengguna"></td>
+ <td><div class="um-person"><span class="um-avatar"><?= h($initials) ?></span><strong><?= h($u['full_name']) ?></strong></div></td>
+ <td><?= h($u['email'] ?: '-') ?></td><td><?= h($u['username']) ?></td>
+ <td><span class="um-status <?= $statusKey ?>"><?= $statusKey === 'active' ? 'Active' : 'Inactive' ?></span></td>
+ <td><span class="um-role"><?= h(ucwords((string)$u['role'])) ?></span></td><td><?= h($joinedLabel) ?></td><td class="um-last-active">—</td>
+ <td class="um-action-cell"><div class="um-row-actions">
+  <button type="button" class="um-icon-action js-edit-user" title="Edit" aria-label="Edit user" data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
+  <button type="button" class="um-icon-action delete" title="Hapus" aria-label="Hapus user" disabled>▤</button>
+  <button type="button" class="um-text-detail js-detail-user" data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Detail</button>
+ </div></td>
+</tr>
+<?php endforeach; endif; ?>
+</tbody></table></div>
+<div class="um-table-footer"><div class="um-rows-control">Rows per page <select id="rowsPerPage"><option>10</option><option>25</option><option>50</option></select><span id="rowCount">of <?= number_format($totalUsers) ?> users</span></div><div class="um-pagination" id="userPagination"></div></div>
+</section>
+<p class="um-footnote">Catatan: pembuatan akun dari halaman ini memberikan role sistem Sales. Pengaturan hak akses administrator tetap dibatasi untuk akun administrator.</p>
         
         </main>
     </div>
@@ -380,6 +377,69 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     document.querySelectorAll('.js-close-modal').forEach(btn=>btn.addEventListener('click',()=>closeModal(btn.closest('.um-modal-backdrop'))));
     modals.forEach(modal=>modal.addEventListener('click',e=>{if(e.target===modal)closeModal(modal);}));
     document.addEventListener('keydown',e=>{if(e.key==='Escape')modals.forEach(closeModal);});
+
+
+    const tableBody = document.getElementById('usersTableBody');
+    if (tableBody) {
+        const allRows = Array.from(tableBody.querySelectorAll('tr[data-search]'));
+        const searchInput = document.getElementById('userSearch');
+        const roleFilter = document.getElementById('roleFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const dateFilter = document.getElementById('dateFilter');
+        const pageSize = document.getElementById('rowsPerPage');
+        const pagination = document.getElementById('userPagination');
+        const rowCount = document.getElementById('rowCount');
+        let page = 1;
+        const filtered = () => {
+            const q = searchInput.value.toLowerCase().trim();
+            const role = roleFilter.value.toLowerCase();
+            const status = statusFilter.value;
+            const days = Number(dateFilter.value || 0);
+            const cutoff = days ? new Date(Date.now() - days * 86400000) : null;
+            return allRows.filter(r => {
+                const d = r.dataset.date ? new Date(r.dataset.date + 'T00:00:00') : null;
+                return (!q || r.dataset.search.includes(q)) && (!role || r.dataset.role.includes(role)) &&
+                    (!status || r.dataset.status === status) && (!cutoff || (d && d >= cutoff));
+            });
+        };
+        function render() {
+            const rows = filtered(), size = Number(pageSize.value || 10), pages = Math.max(1, Math.ceil(rows.length / size));
+            page = Math.min(page, pages);
+            const visible = new Set(rows.slice((page - 1) * size, page * size));
+            allRows.forEach(r => r.hidden = !visible.has(r));
+            tableBody.querySelector('.um-empty-row')?.remove();
+            if (!rows.length) {
+                const tr = document.createElement('tr'); tr.className = 'um-empty-row';
+                tr.innerHTML = '<td colspan="9" class="um-empty">Tidak ada pengguna yang cocok dengan filter.</td>';
+                tableBody.appendChild(tr);
+            }
+            rowCount.textContent = `of ${rows.length} users`;
+            pagination.innerHTML = '';
+            const add = (label, target, disabled, active) => {
+                const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+                b.disabled = disabled; if (active) b.className = 'active';
+                b.addEventListener('click', () => { page = target; render(); }); pagination.appendChild(b);
+            };
+            add('‹', page - 1, page <= 1, false);
+            for (let n = 1; n <= pages; n++) add(String(n), n, false, n === page);
+            add('›', page + 1, page >= pages, false);
+        }
+        [searchInput, roleFilter, statusFilter, dateFilter, pageSize].forEach(el => {
+            el.addEventListener('input', () => { page = 1; render(); });
+            el.addEventListener('change', () => { page = 1; render(); });
+        });
+        document.getElementById('selectAllUsers')?.addEventListener('change', e => {
+            allRows.filter(r => !r.hidden).forEach(r => { const c = r.querySelector('.row-user-check'); if (c) c.checked = e.target.checked; });
+        });
+        document.getElementById('exportUsers')?.addEventListener('click', () => {
+            const headers = ['Full Name','Email','Username','Status','Role','Joined Date'];
+            const csv = [headers, ...filtered().map(r => Array.from(r.cells).slice(1,7).map(c => c.innerText.trim()))]
+                .map(a => a.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+            const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
+            const a = document.createElement('a'); a.href = url; a.download = 'aim-pss-users.csv'; a.click(); URL.revokeObjectURL(url);
+        });
+        render();
+    }
 
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const labels = [
