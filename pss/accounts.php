@@ -95,6 +95,15 @@ try {
     $error = $error ?: 'Tabel accounts belum tersedia. Jalankan file SQL migration terlebih dahulu.';
 }
 $totalAccounts = count($accounts);
+
+// Opsi filter sektor hanya diambil dari sektor yang benar-benar sudah tersimpan.
+$availableSectors = [];
+foreach ($accounts as $account) {
+    $sectorValue = trim((string)($account['business_sector'] ?? ''));
+    if ($sectorValue !== '' && !in_array($sectorValue, $availableSectors, true)) {
+        $availableSectors[] = $sectorValue;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -155,7 +164,7 @@ $totalAccounts = count($accounts);
                         </select>
                         <select id="sectorFilter" class="um-filter">
                             <option value="">Semua Sektor</option>
-                            <?php foreach ($sectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
+                            <?php foreach ($availableSectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
                     </div>
                     <div class="um-toolbar-right">
