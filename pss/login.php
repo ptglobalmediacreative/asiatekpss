@@ -1,5 +1,10 @@
 <?php
 
+// AIM PSS - START SESSION
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
 // AIM PSS - LOAD CONFIGURATION
 
 $configPath = __DIR__ . DIRECTORY_SEPARATOR
