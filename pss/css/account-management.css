@@ -784,7 +784,6 @@ body.um-modal-open {
   }
 }
 
-
 /* Customer ID */
 .customer-id-badge {
   display: inline-flex;
@@ -796,7 +795,7 @@ body.um-modal-open {
   color: #8b681f;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: .15px;
+  letter-spacing: 0.15px;
   white-space: nowrap;
 }
 .customer-id-info {
@@ -819,8 +818,15 @@ body.um-modal-open {
   font-size: 10px;
   font-weight: 600;
 }
-.account-table { min-width: 1350px; }
+.account-table {
+  min-width: 1350px;
+}
 @media (max-width: 700px) {
-  .account-table { min-width: 1250px; }
-  .customer-id-info { align-items: flex-start; flex-direction: column; }
+  .account-table {
+    min-width: 1250px;
+  }
+  .customer-id-info {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
