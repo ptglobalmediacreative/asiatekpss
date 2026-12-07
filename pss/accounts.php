@@ -86,7 +86,7 @@ if($editAccount){$old=array_merge($old,$editAccount);$showModal=false;}
 <title>Account Management | AIM PSS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/sidebar.css?v=1.0"><link rel="stylesheet" href="css/account-management.css?v=1.0">
+<link rel="stylesheet" href="css/sidebar.css?v=1.0"><link rel="stylesheet" href="css/account-management.css?v=2.0">
 </head>
 <body>
 <div class="app-shell">
