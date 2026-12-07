@@ -188,7 +188,7 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan, Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
