@@ -217,7 +217,7 @@ $totalAccounts = count($accounts);
             <input type="hidden" name="form_action" value="create">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
             <div class="um-form-grid">
-                <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh: PT. Elang Global"></label>
+                <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh: Asiatek Indo Makmur "></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['business_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Tipe Customer <em>*</em><select name="customer_type" required><option value="">Pilih Tipe Customer</option><?php foreach ($customerTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['customer_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Sektor Usaha <em>*</em><select name="business_sector" required><option value="">Pilih Sektor Usaha</option><?php foreach ($sectors as $v): ?><option value="<?= h($v) ?>" <?= $old['business_sector']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
