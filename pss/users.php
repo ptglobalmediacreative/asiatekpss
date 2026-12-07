@@ -50,7 +50,8 @@ $old = [
     'employee_id' => '',
     'position' => '',
     'email' => '',
-    'username' => ''
+    'username' => '',
+    'role' => 'Sales'
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -58,15 +59,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'update') {
         $id = (int)($_POST['user_id'] ?? 0);
         $edit = [];
-        foreach (['full_name','birth_place','birth_date','phone','employee_id','position','email','username'] as $key) {
+        foreach (['full_name','birth_place','birth_date','phone','employee_id','position','email','username','role'] as $key) {
             $edit[$key] = trim((string)($_POST[$key] ?? ''));
         }
         $newPassword = (string)($_POST['password'] ?? '');
+        $allowedRoles = ['IT Support','Admin','Sales','Sales Manager','Leader','Direksi'];
         $token = (string)($_POST['csrf_token'] ?? '');
         if (!hash_equals($_SESSION['csrf_users'], $token)) {
             $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
         } elseif ($id < 1 || in_array('', $edit, true)) {
             $error = 'Semua kolom wajib diisi.';
+        } elseif (!in_array($edit['role'], $allowedRoles, true)) {
+            $error = 'Role yang dipilih tidak valid.';
         } elseif (!filter_var($edit['email'], FILTER_VALIDATE_EMAIL)) {
             $error = 'Format email tidak valid.';
         } elseif (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $edit['username'])) {
@@ -82,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($dup->fetchColumn()) {
                     $error = 'Username, email, atau nomor identitas sudah digunakan user lain.';
                 } else {
-                    $sql = 'UPDATE users SET full_name=:full_name, birth_place=:birth_place, birth_date=:birth_date, phone=:phone, employee_id=:employee_id, position=:position, email=:email, username=:username';
+                    $sql = 'UPDATE users SET full_name=:full_name, birth_place=:birth_place, birth_date=:birth_date, phone=:phone, employee_id=:employee_id, position=:position, email=:email, username=:username, role=:role';
                     $params = $edit + ['id'=>$id];
                     if ($newPassword !== '') {
                         $sql .= ', password_hash=:password_hash';
@@ -116,9 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $old['position'] === '' ||
         $old['email'] === '' ||
         $old['username'] === '' ||
-        $password === ''
+        $password === '' ||
+        $old['role'] === ''
     ) {
         $error = 'Semua kolom wajib diisi.';
+    } elseif (!in_array($old['role'], ['IT Support','Admin','Sales','Sales Manager','Leader','Direksi'], true)) {
+        $error = 'Role yang dipilih tidak valid.';
     } elseif (!filter_var($old['email'], FILTER_VALIDATE_EMAIL)) {
         $error = 'Format email tidak valid.';
     } elseif (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $old['username'])) {
@@ -158,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'username' => $old['username'],
                     'password_hash' => $hash,
                     'full_name' => $old['full_name'],
-                    'role' => 'sales',
+                    'role' => $old['role'],
                     'birth_place' => $old['birth_place'],
                     'birth_date' => $old['birth_date'],
                     'phone' => $old['phone'],
@@ -204,7 +211,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="css/users.css?v=7.0">
+    <link rel="stylesheet" href="css/users.css?v=8.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -253,6 +260,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                 <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
                     <div class="um-card-title um-form-heading">
                         <div><span class="um-form-kicker">NEW ACCOUNT</span><h2 id="createModalTitle">Tambah User Baru</h2><p>Isi informasi karyawan untuk membuat akun sistem.</p></div>
+                        <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
                     </div>
                     <form method="post" class="user-form" autocomplete="off">
                         <input type="hidden" name="form_action" value="create">
@@ -264,11 +272,22 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                             <label>Nomor Handphone <em>*</em><input type="tel" name="phone" maxlength="20" value="<?= h($old['phone']) ?>" placeholder="Contoh: 081234567890" required></label>
                             <label>Nomor Identitas Karyawan <em>*</em><input type="text" name="employee_id" maxlength="50" value="<?= h($old['employee_id']) ?>" placeholder="Nomor identitas karyawan" required></label>
                             <label>Jabatan <em>*</em><input type="text" name="position" maxlength="100" value="<?= h($old['position']) ?>" placeholder="Contoh: Sales Executive" required></label>
+                            <label>Role / Hak Akses <em>*</em>
+                                <select name="role" required>
+                                    <option value="">Pilih Role</option>
+                                <option value="IT Support">IT Support</option>
+                                <option value="Admin">Admin</option>
+                                <option value="Sales">Sales</option>
+                                <option value="Sales Manager">Sales Manager</option>
+                                <option value="Leader">Leader</option>
+                                <option value="Direksi">Direksi</option>
+                                </select>
+                            </label>
                             <label>Email <em>*</em><input type="email" name="email" maxlength="150" value="<?= h($old['email']) ?>" placeholder="nama@perusahaan.com" required></label>
                             <label>Username Login <em>*</em><input type="text" name="username" maxlength="100" value="<?= h($old['username']) ?>" placeholder="Username untuk login" required></label>
                             <label class="um-full">Password <em>*</em><input type="password" name="password" minlength="10" maxlength="72" placeholder="Minimal 10 karakter" autocomplete="new-password" required><small>Password disimpan dalam bentuk hash.</small></label>
                         </div>
-                        <div class="um-actions"><span>Akun baru otomatis aktif dengan role Sales.</span><button type="submit" class="um-primary">Simpan User</button></div>
+                        <div class="um-actions"><span>Pilih role sesuai jabatan dan hak akses pengguna.</span><button type="submit" class="um-primary">Simpan User</button></div>
                     </form>
                 </section>
             </div>
@@ -276,7 +295,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 <div class="um-toolbar">
  <div class="um-toolbar-left">
   <label class="um-search"><span>⌕</span><input type="search" id="userSearch" placeholder="Search name, email, username..."></label>
-  <select id="roleFilter" class="um-filter"><option value="">Semua Role</option><option value="admin">Admin</option><option value="sales">Sales</option><option value="user">User</option></select>
+  <select id="roleFilter" class="um-filter"><option value="">Semua Role</option><option value="it support">IT Support</option><option value="admin">Admin</option><option value="sales">Sales</option><option value="sales manager">Sales Manager</option><option value="leader">Leader</option><option value="direksi">Direksi</option></select>
   <select id="statusFilter" class="um-filter"><option value="">Semua Status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
   <select id="dateFilter" class="um-filter"><option value="">Semua Tanggal</option><option value="30">30 Hari Terakhir</option><option value="90">90 Hari Terakhir</option><option value="365">1 Tahun Terakhir</option></select>
  </div>
@@ -308,7 +327,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 </tbody></table></div>
 <div class="um-table-footer"><div class="um-rows-control">Rows per page <select id="rowsPerPage"><option>10</option><option>25</option><option>50</option></select><span id="rowCount">of <?= number_format($totalUsers) ?> users</span></div><div class="um-pagination" id="userPagination"></div></div>
 </section>
-<p class="um-footnote">Catatan: pembuatan akun dari halaman ini memberikan role sistem Sales. Pengaturan hak akses administrator tetap dibatasi untuk akun administrator.</p>
+<p class="um-footnote">Role pengguna menentukan kategori akses akun. Pastikan role dipilih sesuai kewenangan karyawan.</p>
         
         </main>
     </div>
@@ -318,6 +337,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card um-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">USER PROFILE</span><h2 id="detailModalTitle">Detail Pengguna</h2><p>Informasi akun dan data karyawan.</p></div>
+            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <div class="um-detail-grid" id="detailContent"></div>
         <div class="um-actions"><span>Detail akun pengguna AIM PSS.</span><button type="button" class="um-primary js-close-modal">Selesai</button></div>
@@ -328,6 +348,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">UPDATE ACCOUNT</span><h2 id="editModalTitle">Edit Pengguna</h2><p>Perbarui informasi pengguna tanpa meninggalkan halaman ini.</p></div>
+            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <form method="post" class="user-form" autocomplete="off" id="editUserForm">
             <input type="hidden" name="form_action" value="update">
@@ -340,6 +361,17 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                 <label>Nomor Handphone <em>*</em><input name="phone" id="edit_phone" required maxlength="20"></label>
                 <label>Nomor Identitas Karyawan <em>*</em><input name="employee_id" id="edit_employee_id" required maxlength="50"></label>
                 <label>Jabatan <em>*</em><input name="position" id="edit_position" required maxlength="100"></label>
+                <label>Role / Hak Akses <em>*</em>
+                    <select name="role" id="edit_role" required>
+                        <option value="">Pilih Role</option>
+                    <option value="IT Support">IT Support</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Sales">Sales</option>
+                    <option value="Sales Manager">Sales Manager</option>
+                    <option value="Leader">Leader</option>
+                    <option value="Direksi">Direksi</option>
+                    </select>
+                </label>
                 <label>Email <em>*</em><input type="email" name="email" id="edit_email" required maxlength="150"></label>
                 <label>Username Login <em>*</em><input name="username" id="edit_username" required maxlength="100"></label>
                 <label class="um-full">Password Baru <input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin mengganti password"><small>Password lama tidak ditampilkan demi keamanan.</small></label>
@@ -446,7 +478,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     document.querySelectorAll('.js-edit-user').forEach(btn=>btn.addEventListener('click',()=>{
         const u=JSON.parse(btn.dataset.user||'{}');
         document.getElementById('edit_user_id').value=u.id||'';
-        ['full_name','birth_place','birth_date','phone','employee_id','position','email','username'].forEach(key=>{
+        ['full_name','birth_place','birth_date','phone','employee_id','position','email','username','role'].forEach(key=>{
             document.getElementById('edit_'+key).value=u[key]||'';
         });
         openModal(document.getElementById('editModal'));
@@ -455,9 +487,9 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
         openModal(document.getElementById('createModal'));
     }
     if (document.querySelector('.um-notice.error') && <?= json_encode($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_action'] ?? '') === 'update')) ?>) {
-        const posted = <?= json_encode(array_intersect_key($_POST, array_flip(['user_id','full_name','birth_place','birth_date','phone','employee_id','position','email','username'])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const posted = <?= json_encode(array_intersect_key($_POST, array_flip(['user_id','full_name','birth_place','birth_date','phone','employee_id','position','email','username','role'])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         document.getElementById('edit_user_id').value = posted.user_id || '';
-        ['full_name','birth_place','birth_date','phone','employee_id','position','email','username'].forEach(key => {
+        ['full_name','birth_place','birth_date','phone','employee_id','position','email','username','role'].forEach(key => {
             document.getElementById('edit_' + key).value = posted[key] || '';
         });
         openModal(document.getElementById('editModal'));

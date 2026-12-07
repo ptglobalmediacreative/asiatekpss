@@ -603,3 +603,20 @@ body.um-modal-open {
   background: #fbf7ed;
   border-color: #c49a39;
 }
+
+/* Select controls for role fields */
+.um-form-grid select {
+  width: 100%;
+  height: 41px;
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  padding: 0 11px;
+  font-size: 11px;
+  color: #263247;
+  background: #fff;
+  outline: none;
+}
+.um-form-grid select:focus {
+  border-color: #c49a39;
+  box-shadow: 0 0 0 3px rgba(196, 154, 57, 0.13);
+}
