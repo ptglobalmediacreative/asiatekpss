@@ -30,3 +30,20 @@
 .um-role{background:#f0f1ff;color:#5a64dc}.um-status.active{background:#eaf8f0;color:#319765}.um-status.inactive{background:#fff0ef;color:#c45c55}
 .um-empty{text-align:center;padding:28px;color:#a0a7b2}.um-footnote{font-size:9px;color:#a1a8b3;margin:0 2px 30px}
 @media(max-width:760px){.um-heading{align-items:flex-start;gap:12px}.um-heading h1{font-size:21px}.um-back{white-space:nowrap}.um-form-grid{grid-template-columns:1fr}.um-form-grid .um-full{grid-column:auto}.um-actions{align-items:flex-start;flex-direction:column}.um-primary{width:100%}.um-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.um-card{padding:16px}}
+
+/* Dropdown form tambah user: halaman awal fokus pada daftar pengguna */
+.um-add-toolbar{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    margin:4px 0 16px;padding:17px 20px;background:#fff;
+    border:1px solid #eceef3;border-radius:11px;box-shadow:0 3px 14px #1c274006;
+}
+.um-add-toolbar h2{margin:0 0 5px;color:#252d3d;font-size:14px}
+.um-add-toolbar p{margin:0;color:#9ba3af;font-size:10px}
+.um-add-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;white-space:nowrap}
+.um-toggle-icon{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:rgba(255,255,255,.2);font-size:15px;line-height:1}
+.um-add-user-panel[hidden]{display:none!important}
+.um-add-user-panel{scroll-margin-top:18px}
+@media(max-width:760px){
+    .um-add-toolbar{align-items:flex-start;flex-direction:column;padding:16px}
+    .um-add-toggle{width:100%}
+}

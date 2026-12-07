@@ -148,6 +148,7 @@ try {
 
 $totalUsers = count($users);
 $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active'] === 1));
+$showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -210,7 +211,20 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                 <article class="um-summary-card"><span class="um-summary-icon">✓</span><div><small>User Aktif</small><strong><?= number_format($activeUsers) ?></strong></div></article>
             </section>
 
-            <section class="um-card">
+            <div class="um-add-toolbar">
+                <div>
+                    <h2>Daftar Pengguna</h2>
+                    <p>Kelola akun yang terdaftar dan tambahkan pengguna baru jika diperlukan.</p>
+                </div>
+                <button type="button" class="um-primary um-add-toggle" id="toggleAddUser"
+                        aria-expanded="<?= $showAddForm ? 'true' : 'false' ?>"
+                        aria-controls="addUserPanel">
+                    <span class="um-toggle-icon"><?= $showAddForm ? '−' : '+' ?></span>
+                    <span><?= $showAddForm ? 'Tutup Form' : 'Tambah User Baru' ?></span>
+                </button>
+            </div>
+
+            <section class="um-card um-add-user-panel" id="addUserPanel"<?= $showAddForm ? '' : ' hidden' ?>>
                 <div class="um-card-title">
                     <div><h2>Tambah User Baru</h2><p>Lengkapi informasi karyawan untuk membuat akun akses sistem.</p></div>
                     <span class="um-required">* Wajib diisi</span>
@@ -266,5 +280,21 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 </div>
 <div class="mobile-overlay" id="mobileOverlay"></div>
 <script src="js/sidebar.js?v=1.0" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const toggle = document.getElementById('toggleAddUser');
+    const panel = document.getElementById('addUserPanel');
+    if (!toggle || !panel) return;
+    toggle.addEventListener('click', function () {
+        const open = panel.hidden;
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggle.querySelector('.um-toggle-icon').textContent = open ? '−' : '+';
+        toggle.querySelector('span:last-child').textContent = open ? 'Tutup Form' : 'Tambah User Baru';
+        if (open) panel.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+});
+</script>
+
 </body>
 </html>
