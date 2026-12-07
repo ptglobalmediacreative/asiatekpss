@@ -23,10 +23,12 @@ if (empty($_SESSION['csrf_accounts'])) $_SESSION['csrf_accounts'] = bin2hex(rand
 $businessTypes = ['PT','CV','UD','Perorangan'];
 $customerTypes = ['Reseller','KAC','Reguler'];
 $sectors = ['Pertambangan','Perkebunan','Kontruksi','Quarry','Kehutanan','Rental','Lainnya'];
+$leadSources = ['Call','Chat','Meeting','Canvasing','Referensi','Website'];
 $success = ''; $error = ''; $openModal = '';
 $old = [
     'company_name'=>'','business_type'=>'','customer_type'=>'','business_sector'=>'','business_sector_other'=>'',
     'business_type_detail'=>'','city'=>'','province'=>'','annual_purchase_potential'=>'','current_supplier'=>'',
+    'lead_source'=>'','reference_name'=>'',
     'full_address'=>'','pic_name'=>'','pic_phone'=>'','pic_email'=>'','npwp'=>''
 ];
 
@@ -39,12 +41,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!hash_equals($_SESSION['csrf_accounts'], $token)) {
         $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
-    } elseif (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email'])), true)) {
+    } elseif (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','full_address','pic_name','pic_phone','pic_email'])), true)) {
         $error = 'Mohon lengkapi semua kolom wajib.';
     } elseif (!in_array($old['business_type'], $businessTypes, true) || !in_array($old['customer_type'], $customerTypes, true) || !in_array($old['business_sector'], $sectors, true)) {
         $error = 'Pilihan kategori tidak valid.';
     } elseif ($old['business_sector'] === 'Lainnya' && $old['business_sector_other'] === '') {
         $error = 'Mohon isi nama sektor usaha lainnya.';
+    } elseif (!in_array($old['lead_source'], $leadSources, true)) {
+        $error = 'Mohon pilih Lead Source yang valid.';
+    } elseif ($old['lead_source'] === 'Referensi' && $old['reference_name'] === '') {
+        $error = 'Mohon isi Nama Referensi.';
     } elseif (!filter_var($old['pic_email'], FILTER_VALIDATE_EMAIL)) {
         $error = 'Format Email PIC tidak valid.';
     } elseif (!preg_match('/^[0-9+() .-]{8,20}$/', $old['pic_phone'])) {
@@ -68,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $params = $old;
             if ($action === 'update') {
-                $sql = 'UPDATE accounts SET company_name=:company_name,business_type=:business_type,customer_type=:customer_type,business_sector=:business_sector,business_sector_other=:business_sector_other,business_type_detail=:business_type_detail,city=:city,province=:province,annual_purchase_potential=:annual_purchase_potential,current_supplier=:current_supplier,full_address=:full_address,pic_name=:pic_name,pic_phone=:pic_phone,pic_email=:pic_email,npwp=:npwp';
+                $sql = 'UPDATE accounts SET company_name=:company_name,business_type=:business_type,customer_type=:customer_type,business_sector=:business_sector,business_sector_other=:business_sector_other,business_type_detail=:business_type_detail,city=:city,province=:province,annual_purchase_potential=:annual_purchase_potential,current_supplier=:current_supplier,lead_source=:lead_source,reference_name=:reference_name,full_address=:full_address,pic_name=:pic_name,pic_phone=:pic_phone,pic_email=:pic_email,npwp=:npwp';
                 if ($uploadName !== null) { $sql .= ',npwp_file=:npwp_file'; $params['npwp_file'] = $uploadName; }
                 $sql .= ' WHERE id=:id'; $params['id'] = $id;
                 $pdo->prepare($sql)->execute($params);
@@ -76,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $params['npwp_file'] = $uploadName;
                 $params['created_by'] = (int)$_SESSION['user_id'];
-                $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by)';
+                $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,lead_source,reference_name,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:lead_source,:reference_name,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by)';
                 $pdo->prepare($sql)->execute($params);
 
                 // Customer ID memakai ID auto-increment agar urut dan aman dari benturan nomor.
@@ -194,7 +200,7 @@ foreach ($accounts as $account) {
                         <?php if (!$accounts): ?>
                             <tr><td colspan="9" class="um-empty">Belum ada data account.</td></tr>
                         <?php else: foreach ($accounts as $i => $a):
-                            $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '']));
+                            $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '', $a['lead_source'] ?? '', $a['reference_name'] ?? '']));
                         ?>
                             <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>">
                                 <td><?= $i + 1 ?></td>
@@ -251,6 +257,8 @@ foreach ($accounts as $account) {
                 <label>Provinsi <em>*</em><input name="province" maxlength="100" required value="<?= h($old['province']) ?>" placeholder="Nama provinsi"></label>
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" maxlength="120" required value="<?= h($old['annual_purchase_potential']) ?>" placeholder="Potensi Pembelian Tahunan"></label>
                 <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama kompetitor saat ini"></label>
+                <label>Lead Source <em>*</em><select name="lead_source" id="create_lead_source" required><option value="">Pilih Lead Source</option><?php foreach ($leadSources as $v): ?><option value="<?= h($v) ?>" <?= $old['lead_source']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+                <label id="createReferenceNameWrap" hidden>Nama Referensi <em>*</em><input name="reference_name" id="create_reference_name" maxlength="180" value="<?= h($old['reference_name']) ?>" placeholder="Masukkan nama pemberi referensi"></label>
                 <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" rows="2" required placeholder="Alamat lengkap perusahaan"><?= h($old['full_address']) ?></textarea></label>
                 <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
                 <label>Nama PIC <em>*</em><input name="pic_name" maxlength="150" required value="<?= h($old['pic_name']) ?>" placeholder="Nama PIC"></label>
@@ -286,6 +294,8 @@ foreach ($accounts as $account) {
                 <label>Provinsi <em>*</em><input name="province" id="edit_province" maxlength="100" required placeholder="Nama provinsi"></label>
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" id="edit_annual_purchase_potential" maxlength="120" required placeholder="Potensi Pembelian Per Tahun"></label>
                 <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" id="edit_current_supplier" maxlength="180" required placeholder="Nama Kompetitor Saat Ini"></label>
+                <label>Lead Source <em>*</em><select name="lead_source" id="edit_lead_source" required><option value="">Pilih Lead Source</option><?php foreach ($leadSources as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
+                <label id="editReferenceNameWrap" hidden>Nama Referensi <em>*</em><input name="reference_name" id="edit_reference_name" maxlength="180" placeholder="Masukkan nama pemberi referensi"></label>
                 <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" id="edit_full_address" rows="2" required></textarea></label>
                 <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
                 <label>Nama PIC <em>*</em><input name="pic_name" id="edit_pic_name" maxlength="150" required></label>
@@ -408,7 +418,7 @@ foreach ($accounts as $account) {
     const fields = [
         ['Customer ID','customer_id'],['Nama Perusahaan, Badan Usaha','company_business_type'],['Tipe Customer','customer_type'],
         ['Sektor Usaha','business_sector'],['Jenis Usaha','business_type_detail'],['Kota','city'],
-        ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],
+        ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],['Lead Source','lead_source'],
         ['Alamat Lengkap','full_address'],['Nama PIC','pic_name'],['Nomor HP PIC','pic_phone'],
         ['Email PIC','pic_email'],['NPWP','npwp']
     ];
@@ -416,6 +426,10 @@ foreach ($accounts as $account) {
         const a = JSON.parse(btn.dataset.account || '{}');
         const detailAccount = {...a, company_business_type: [a.company_name, a.business_type].filter(Boolean).join(', ')};
         const visibleFields = fields.slice();
+        if (a.lead_source === 'Referensi') {
+            const leadIndex = visibleFields.findIndex(([label]) => label === 'Lead Source');
+            visibleFields.splice(leadIndex + 1, 0, ['Nama Referensi','reference_name']);
+        }
         if (a.business_sector === 'Lainnya') {
             const sectorIndex = visibleFields.findIndex(([label]) => label === 'Sektor Usaha');
             visibleFields.splice(sectorIndex + 1, 0, ['Sektor Usaha Lainnya','business_sector_other']);
@@ -442,20 +456,37 @@ foreach ($accounts as $account) {
     }
     setupOtherSector('create_business_sector', 'createSectorOtherWrap', 'create_business_sector_other');
     setupOtherSector('edit_business_sector', 'editSectorOtherWrap', 'edit_business_sector_other');
+    function setupReferenceSource(selectId, wrapId, inputId) {
+        const select = document.getElementById(selectId);
+        const wrap = document.getElementById(wrapId);
+        const input = document.getElementById(inputId);
+        if (!select || !wrap || !input) return;
+        const sync = () => {
+            const show = select.value === 'Referensi';
+            wrap.hidden = !show;
+            input.required = show;
+            if (!show) input.value = '';
+        };
+        select.addEventListener('change', sync);
+        sync();
+    }
+    setupReferenceSource('create_lead_source', 'createReferenceNameWrap', 'create_reference_name');
+    setupReferenceSource('edit_lead_source', 'editReferenceNameWrap', 'edit_reference_name');
 
     document.querySelectorAll('.js-edit-account').forEach(btn => btn.addEventListener('click', () => {
         const a = JSON.parse(btn.dataset.account || '{}');
         document.getElementById('edit_account_id').value = a.id || '';
-        ['company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'].forEach(key => {
+        ['company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','full_address','pic_name','pic_phone','pic_email','npwp'].forEach(key => {
             document.getElementById('edit_' + key).value = a[key] || '';
         });
         document.getElementById('edit_business_sector').dispatchEvent(new Event('change'));
+        document.getElementById('edit_lead_source').dispatchEvent(new Event('change'));
         openModal(document.getElementById('editModal'));
     }));
 
     document.getElementById('exportAccounts')?.addEventListener('click', () => {
-        const headers = ['Customer ID','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
-        const keys = ['customer_id','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'];
+        const headers = ['Customer ID','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Lead Source','Nama Referensi','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
+        const keys = ['customer_id','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','full_address','pic_name','pic_phone','pic_email','npwp'];
         const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => k === 'company_business_type' ? [a.company_name, a.business_type].filter(Boolean).join(', ') : (a[k] || '')); })]
             .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
@@ -465,10 +496,11 @@ foreach ($accounts as $account) {
 
     if (document.querySelector('.um-notice.error') && <?= json_encode($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_action'] ?? 'create') === 'create')) ?>) openModal(document.getElementById('createModal'));
     if (document.querySelector('.um-notice.error') && <?= json_encode($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_action'] ?? '') === 'update')) ?>) {
-        const posted = <?= json_encode(array_intersect_key($_POST, array_flip(['account_id','company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const posted = <?= json_encode(array_intersect_key($_POST, array_flip(['account_id','company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','full_address','pic_name','pic_phone','pic_email','npwp','lead_source','reference_name'])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         document.getElementById('edit_account_id').value = posted.account_id || '';
         Object.keys(posted).forEach(key => { const el = document.getElementById('edit_' + key); if (el) el.value = posted[key] || ''; });
         document.getElementById('edit_business_sector').dispatchEvent(new Event('change'));
+        document.getElementById('edit_lead_source').dispatchEvent(new Event('change'));
         openModal(document.getElementById('editModal'));
     }
 })();
