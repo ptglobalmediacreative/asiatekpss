@@ -78,7 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $params['created_by'] = (int)$_SESSION['user_id'];
                 $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by)';
                 $pdo->prepare($sql)->execute($params);
-                $success = 'Account baru berhasil ditambahkan.';
+
+                // Customer ID memakai ID auto-increment agar urut dan aman dari benturan nomor.
+                $newAccountId = (int)$pdo->lastInsertId();
+                $customerCode = 'CUS/AIM - ' . str_pad((string)$newAccountId, 6, '0', STR_PAD_LEFT);
+                $customerIdStmt = $pdo->prepare('UPDATE accounts SET customer_id = :customer_id WHERE id = :id');
+                $customerIdStmt->execute(['customer_id' => $customerCode, 'id' => $newAccountId]);
+
+                $success = 'Account baru berhasil ditambahkan. Customer ID: ' . $customerCode;
             }
             $old = array_fill_keys(array_keys($old), '');
             $openModal = '';
@@ -176,16 +183,17 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Nama Perusahaan</th><th>Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
-                            <tr><td colspan="13" class="um-empty">Belum ada data account.</td></tr>
+                            <tr><td colspan="14" class="um-empty">Belum ada data account.</td></tr>
                         <?php else: foreach ($accounts as $i => $a):
-                            $searchText = strtolower(implode(' ', [$a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '']));
+                            $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '']));
                         ?>
                             <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>">
                                 <td><?= $i + 1 ?></td>
+                                <td><span class="customer-id-badge"><?= h($a['customer_id'] ?? '-') ?></span></td>
                                 <td><div class="um-person"><span class="um-avatar"><?= h(strtoupper(substr((string)$a['company_name'], 0, 1))) ?></span><strong><?= h($a['company_name']) ?></strong></div></td>
                                 <td><?= h($a['business_type']) ?></td>
                                 <td><span class="um-role"><?= h($a['customer_type']) ?></span></td>
@@ -231,6 +239,7 @@ foreach ($accounts as $account) {
             <input type="hidden" name="form_action" value="create">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
             <div class="um-form-grid">
+                <div class="customer-id-info um-full"><span>Customer ID</span><strong>Otomatis dibuat setelah account disimpan</strong></div>
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh : Asiatek Indo Makmur "></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['business_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Tipe Customer <em>*</em><select name="customer_type" required><option value="">Pilih Tipe Customer</option><?php foreach ($customerTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['customer_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -339,7 +348,7 @@ foreach ($accounts as $account) {
         tbody.querySelector('.um-empty-row')?.remove();
         if (!rows.length && allRows.length > 0) {
             const tr = document.createElement('tr'); tr.className = 'um-empty-row';
-            tr.innerHTML = '<td colspan="13" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
+            tr.innerHTML = '<td colspan="14" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);
         }
         rowCount.textContent = `of ${rows.length} accounts`;
@@ -360,7 +369,7 @@ foreach ($accounts as $account) {
 
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const fields = [
-        ['Nama Perusahaan','company_name'],['Badan Usaha','business_type'],['Tipe Customer','customer_type'],
+        ['Customer ID','customer_id'],['Nama Perusahaan','company_name'],['Badan Usaha','business_type'],['Tipe Customer','customer_type'],
         ['Sektor Usaha','business_sector'],['Sektor Usaha Lainnya','business_sector_other'],['Jenis Usaha','business_type_detail'],['Kota','city'],
         ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],
         ['Alamat Lengkap','full_address'],['Nama PIC','pic_name'],['Nomor HP PIC','pic_phone'],
@@ -402,8 +411,8 @@ foreach ($accounts as $account) {
     }));
 
     document.getElementById('exportAccounts')?.addEventListener('click', () => {
-        const headers = ['Nama Perusahaan','Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
-        const keys = ['company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','pic_name','pic_phone','pic_email','npwp'];
+        const headers = ['Customer ID','Nama Perusahaan','Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
+        const keys = ['customer_id','company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'];
         const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => a[k] || ''); })]
             .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));

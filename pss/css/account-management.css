@@ -783,3 +783,44 @@ body.um-modal-open {
     grid-column: 1 / -1;
   }
 }
+
+
+/* Customer ID */
+.customer-id-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid #ead9a9;
+  border-radius: 6px;
+  background: #fbf7eb;
+  color: #8b681f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .15px;
+  white-space: nowrap;
+}
+.customer-id-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed #d9c58e;
+  border-radius: 8px;
+  background: #fcf9f0;
+}
+.customer-id-info span {
+  color: #8b681f;
+  font-size: 10px;
+  font-weight: 800;
+}
+.customer-id-info strong {
+  color: #7c8491;
+  font-size: 10px;
+  font-weight: 600;
+}
+.account-table { min-width: 1350px; }
+@media (max-width: 700px) {
+  .account-table { min-width: 1250px; }
+  .customer-id-info { align-items: flex-start; flex-direction: column; }
+}
