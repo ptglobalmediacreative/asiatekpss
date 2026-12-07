@@ -646,3 +646,20 @@ body.um-modal-open {
   flex: 0 0 100%;
   width: 100%;
 }
+
+/* Add User: username and password occupy two equal columns */
+.um-form-grid label:has(input[name="username"]),
+.um-form-grid label:has(input[name="password"]) {
+  grid-column: span 1;
+  min-width: 0;
+}
+.um-form-grid label:has(input[name="username"]) input,
+.um-form-grid label:has(input[name="password"]) input {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .um-form-grid label:has(input[name="username"]),
+  .um-form-grid label:has(input[name="password"]) {
+    grid-column: 1/-1;
+  }
+}

@@ -211,7 +211,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="css/users.css?v=8.0">
+    <link rel="stylesheet" href="css/users.css?v=8.2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -260,6 +260,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                 <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
                     <div class="um-card-title um-form-heading">
                         <div><span class="um-form-kicker">NEW ACCOUNT</span><h2 id="createModalTitle">Tambah User Baru</h2><p>Isi informasi karyawan untuk membuat akun sistem.</p></div>
+                        <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
                     </div>
                     <form method="post" class="user-form" autocomplete="off">
                         <input type="hidden" name="form_action" value="create">
@@ -284,7 +285,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                             </label>
                             <label>Email <em>*</em><input type="email" name="email" maxlength="150" value="<?= h($old['email']) ?>" placeholder="nama@perusahaan.com" required></label>
                             <label>Username Login <em>*</em><input type="text" name="username" maxlength="100" value="<?= h($old['username']) ?>" placeholder="Username untuk login" required></label>
-                            <label class="um-full">Password <em>*</em><input type="password" name="password" minlength="10" maxlength="72" placeholder="Minimal 10 karakter" autocomplete="new-password" required><small>Password disimpan dalam bentuk hash.</small></label>
+                            <label>Password <em>*</em><input type="password" name="password" minlength="10" maxlength="72" placeholder="Minimal 10 karakter" autocomplete="new-password" required><small>Password disimpan dalam bentuk hash.</small></label>
                         </div>
                         <div class="um-actions"><span>Pilih role sesuai jabatan dan hak akses pengguna.</span><button type="submit" class="um-primary">Simpan User</button></div>
                     </form>
@@ -336,6 +337,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card um-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">USER PROFILE</span><h2 id="detailModalTitle">Detail Pengguna</h2><p>Informasi akun dan data karyawan.</p></div>
+            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <div class="um-detail-grid" id="detailContent"></div>
         <div class="um-actions"><span>Detail akun pengguna AIM PSS.</span><button type="button" class="um-primary js-close-modal">Selesai</button></div>
@@ -346,6 +348,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">UPDATE ACCOUNT</span><h2 id="editModalTitle">Edit Pengguna</h2><p>Perbarui informasi pengguna tanpa meninggalkan halaman ini.</p></div>
+            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <form method="post" class="user-form" autocomplete="off" id="editUserForm">
             <input type="hidden" name="form_action" value="update">
