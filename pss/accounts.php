@@ -240,7 +240,7 @@ foreach ($accounts as $account) {
                 <label>Kota <em>*</em><input name="city" maxlength="100" required value="<?= h($old['city']) ?>" placeholder="Nama kota"></label>
                 <label>Provinsi <em>*</em><input name="province" maxlength="100" required value="<?= h($old['province']) ?>" placeholder="Nama provinsi"></label>
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" maxlength="120" required value="<?= h($old['annual_purchase_potential']) ?>" placeholder="Contoh: 2 unit / tahun"></label>
-                <label>Supplier Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama kompetitor saat ini"></label>
+                <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama kompetitor saat ini"></label>
                 <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" rows="2" required placeholder="Alamat lengkap perusahaan"><?= h($old['full_address']) ?></textarea></label>
                 <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
                 <label>Nama PIC <em>*</em><input name="pic_name" maxlength="150" required value="<?= h($old['pic_name']) ?>" placeholder="Nama PIC"></label>
@@ -250,7 +250,7 @@ foreach ($accounts as $account) {
                 <label class="account-npwp-field">NPWP <span class="um-inline-note">(Optional)</span><input name="npwp" maxlength="40" value="<?= h($old['npwp']) ?>" placeholder="Nomor NPWP"></label>
                 <label class="account-upload-field">Upload NPWP <input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small>PDF/JPG/PNG, maks. 5 MB</small></label>
             </div>
-            <div class="um-actions"><span><em>*</em> Wajib diisi, termasuk Provinsi, Potensi Pembelian Tahunan, dan Supplier Saat Ini. NPWP tidak wajib.</span><button type="submit" class="um-primary">Simpan Account</button></div>
+            <div class="um-actions"><span><em>*</em> Wajib diisi, termasuk Provinsi, Potensi Pembelian Tahunan, dan Kompetitor Saat Ini. NPWP tidak wajib.</span><button type="submit" class="um-primary">Simpan Account</button></div>
         </form>
     </section>
 </div>
@@ -274,7 +274,7 @@ foreach ($accounts as $account) {
                 <label>Kota <em>*</em><input name="city" id="edit_city" maxlength="100" required></label>
                 <label>Provinsi <em>*</em><input name="province" id="edit_province" maxlength="100" required placeholder="Nama provinsi"></label>
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" id="edit_annual_purchase_potential" maxlength="120" required placeholder="Contoh: 2 unit / tahun"></label>
-                <label>Supplier Saat Ini <em>*</em><input name="current_supplier" id="edit_current_supplier" maxlength="180" required placeholder="Nama supplier saat ini"></label>
+                <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" id="edit_current_supplier" maxlength="180" required placeholder="Nama Kompetitor Saat Ini"></label>
                 <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" id="edit_full_address" rows="2" required></textarea></label>
                 <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
                 <label>Nama PIC <em>*</em><input name="pic_name" id="edit_pic_name" maxlength="150" required></label>
@@ -362,7 +362,7 @@ foreach ($accounts as $account) {
     const fields = [
         ['Nama Perusahaan','company_name'],['Badan Usaha','business_type'],['Tipe Customer','customer_type'],
         ['Sektor Usaha','business_sector'],['Sektor Usaha Lainnya','business_sector_other'],['Jenis Usaha','business_type_detail'],['Kota','city'],
-        ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Supplier Saat Ini','current_supplier'],
+        ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],
         ['Alamat Lengkap','full_address'],['Nama PIC','pic_name'],['Nomor HP PIC','pic_phone'],
         ['Email PIC','pic_email'],['NPWP','npwp']
     ];
