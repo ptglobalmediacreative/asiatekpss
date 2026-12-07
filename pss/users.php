@@ -204,7 +204,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="css/users.css?v=6.0">
+    <link rel="stylesheet" href="css/users.css?v=7.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -249,16 +249,6 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 
             <?php if ($success): ?><div class="um-notice success"><?= h($success) ?></div><?php endif; ?>
             <?php if ($error): ?><div class="um-notice error"><?= h($error) ?></div><?php endif; ?>
-
-            
-
-            <section class="um-card um-list-card">
-                <div class="um-card-title um-list-heading">
-                    <div><h2>Tambah User Baru</h2><p>Buat akun akses baru untuk karyawan AIM.</p></div>
-                    <button type="button" class="um-primary um-add-toggle" id="openCreateModal">＋ Tambah User</button>
-                </div>
-            </section>
-
             <div class="um-modal-backdrop" id="createModal" hidden>
                 <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
                     <div class="um-card-title um-form-heading">

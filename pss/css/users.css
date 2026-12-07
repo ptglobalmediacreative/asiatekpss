@@ -538,3 +538,68 @@ body.um-modal-open {
     flex-direction: column;
   }
 }
+
+/* AIM brand palette: warm gold / charcoal instead of blue */
+.um-heading .eyebrow,
+.um-form-kicker {
+  color: #b58b2b;
+}
+.um-primary {
+  background: linear-gradient(135deg, #d7b34d 0%, #b58a2b 100%);
+  border-color: #b58a2b;
+  color: #242424;
+  box-shadow: 0 3px 8px rgba(181, 138, 43, 0.16);
+}
+.um-primary:hover {
+  background: linear-gradient(135deg, #e1c36a 0%, #c49a39 100%);
+  border-color: #a77c24;
+  color: #1f1f1f;
+}
+.um-table th {
+  background: linear-gradient(90deg, #292725 0%, #3a3428 100%);
+  color: #fff;
+  border-right-color: rgba(255, 255, 255, 0.12);
+}
+.um-check-col input {
+  accent-color: #b58b2b;
+}
+.um-pagination button.active {
+  background: #c49a39;
+  color: #211d15;
+}
+.um-pagination button:hover:not(:disabled) {
+  background: #f7f0df;
+  color: #735719;
+}
+.um-text-detail {
+  color: #9a7425;
+}
+.um-icon-action:hover {
+  background: #f8f1df;
+  color: #8b681f;
+}
+.um-filter:focus,
+.um-search:focus-within {
+  border-color: #c7a24b;
+  box-shadow: 0 0 0 3px rgba(199, 162, 75, 0.13);
+}
+.um-form-grid input:focus {
+  border-color: #c49a39;
+  box-shadow: 0 0 0 3px rgba(196, 154, 57, 0.13);
+}
+.um-status.active {
+  background: #2ca85b;
+  color: #fff;
+}
+.um-status.inactive {
+  background: #8b929b;
+  color: #fff;
+}
+.um-export {
+  border-color: #d8c69b;
+  color: #6f5725;
+}
+.um-export:hover {
+  background: #fbf7ed;
+  border-color: #c49a39;
+}
