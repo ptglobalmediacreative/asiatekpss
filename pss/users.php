@@ -260,7 +260,6 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
                 <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
                     <div class="um-card-title um-form-heading">
                         <div><span class="um-form-kicker">NEW ACCOUNT</span><h2 id="createModalTitle">Tambah User Baru</h2><p>Isi informasi karyawan untuk membuat akun sistem.</p></div>
-                        <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
                     </div>
                     <form method="post" class="user-form" autocomplete="off">
                         <input type="hidden" name="form_action" value="create">
@@ -337,7 +336,6 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card um-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">USER PROFILE</span><h2 id="detailModalTitle">Detail Pengguna</h2><p>Informasi akun dan data karyawan.</p></div>
-            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <div class="um-detail-grid" id="detailContent"></div>
         <div class="um-actions"><span>Detail akun pengguna AIM PSS.</span><button type="button" class="um-primary js-close-modal">Selesai</button></div>
@@ -348,7 +346,6 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
         <div class="um-card-title um-form-heading">
             <div><span class="um-form-kicker">UPDATE ACCOUNT</span><h2 id="editModalTitle">Edit Pengguna</h2><p>Perbarui informasi pengguna tanpa meninggalkan halaman ini.</p></div>
-            <button type="button" class="um-close-form js-close-modal">Tutup ✕</button>
         </div>
         <form method="post" class="user-form" autocomplete="off" id="editUserForm">
             <input type="hidden" name="form_action" value="update">
