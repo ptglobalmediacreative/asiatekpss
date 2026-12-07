@@ -229,8 +229,8 @@ $totalAccounts = count($accounts);
                 <label>Nomor HP PIC <em>*</em><input name="pic_phone" maxlength="20" required value="<?= h($old['pic_phone']) ?>" placeholder="08xxxxxxxxxx"></label>
                 <label class="um-full">Email PIC <em>*</em><input type="email" name="pic_email" maxlength="150" required value="<?= h($old['pic_email']) ?>" placeholder="pic@perusahaan.com"></label>
                 <div class="um-form-section um-full">Dokumen Perusahaan <small>(Opsional)</small></div>
-                <label>NPWP <small>Opsional</small><input name="npwp" maxlength="40" value="<?= h($old['npwp']) ?>" placeholder="Nomor NPWP"></label>
-                <label>Upload NPWP <small>PDF/JPG/PNG, maks. 5 MB</small><input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+                <label class="account-npwp-field">NPWP <span class="um-inline-note">(Optional)</span><input name="npwp" maxlength="40" value="<?= h($old['npwp']) ?>" placeholder="Nomor NPWP"></label>
+                <label class="account-upload-field">Upload NPWP <input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small>PDF/JPG/PNG, maks. 5 MB</small></label>
             </div>
             <div class="um-actions"><span><em>*</em> Wajib diisi. NPWP tidak wajib.</span><button type="submit" class="um-primary">Simpan Account</button></div>
         </form>
@@ -259,8 +259,8 @@ $totalAccounts = count($accounts);
                 <label>Nomor HP PIC <em>*</em><input name="pic_phone" id="edit_pic_phone" maxlength="20" required></label>
                 <label class="um-full">Email PIC <em>*</em><input type="email" name="pic_email" id="edit_pic_email" maxlength="150" required></label>
                 <div class="um-form-section um-full">Dokumen Perusahaan <small>(Opsional)</small></div>
-                <label>NPWP <small>Opsional</small><input name="npwp" id="edit_npwp" maxlength="40"></label>
-                <label>Upload NPWP <small>PDF/JPG/PNG, maks. 5 MB</small><input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+                <label class="account-npwp-field">NPWP <span class="um-inline-note">(Optional)</span><input name="npwp" id="edit_npwp" maxlength="40"></label>
+                <label class="account-upload-field">Upload NPWP <input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small>PDF/JPG/PNG, maks. 5 MB</small></label>
             </div>
             <div class="um-actions"><span>Kosongkan upload jika dokumen tidak diganti.</span><button type="submit" class="um-primary">Simpan Perubahan</button></div>
         </form>
@@ -315,7 +315,7 @@ $totalAccounts = count($accounts);
         const visible = new Set(rows.slice((page - 1) * size, page * size));
         allRows.forEach(r => r.hidden = !visible.has(r));
         tbody.querySelector('.um-empty-row')?.remove();
-        if (!rows.length) {
+        if (!rows.length && allRows.length > 0) {
             const tr = document.createElement('tr'); tr.className = 'um-empty-row';
             tr.innerHTML = '<td colspan="10" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);

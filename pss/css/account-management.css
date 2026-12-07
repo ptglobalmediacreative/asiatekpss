@@ -723,3 +723,50 @@ body.um-modal-open {
     min-width: 1150px;
   }
 }
+
+/* Account form refinements */
+.um-form-grid > label {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.um-form-grid > label > input,
+.um-form-grid > label > select,
+.um-form-grid > label > textarea {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.um-form-grid .account-npwp-field {
+  align-content: start;
+}
+
+.um-form-grid .account-npwp-field .um-inline-note {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: 2px;
+  color: #929baa;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.um-form-grid .account-upload-field input[type="file"] {
+  order: 0;
+}
+
+.um-form-grid .account-upload-field small {
+  order: 1;
+  flex: 0 0 100%;
+  width: 100%;
+  margin-top: -2px;
+  line-height: 1.45;
+}
+
+@media (max-width: 700px) {
+  .um-form-grid .account-npwp-field,
+  .um-form-grid .account-upload-field {
+    grid-column: 1 / -1;
+  }
+}
