@@ -51,55 +51,15 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
-    <link rel="stylesheet" href="css/dashboard.css?v=4.0">
+    <link rel="stylesheet" href="css/dashboard.css?v=4.1">
+    <link rel="stylesheet" href="css/sidebar.css?v=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-        <div class="brand">
-            <div class="brand-logo"><img src="images/logo.png" alt="Logo AIM"></div>
-            <div class="brand-name">
-                <strong>AIM PSS</strong>
-                <span>Sales Management</span>
-            </div>
-            <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Tutup menu">&times;</button>
-        </div>
-
-        <div class="nav-caption">WORKSPACE</div>
-        <nav class="navigation" aria-label="Navigasi utama">
-            <a class="nav-link active" href="dashboard.php">
-                <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
-                <span>Dashboard</span>
-            </a>
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span><span>Sales Activity</span></a>
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4"/></svg></span><span>Account Management</span></a>
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 3 8-9M15 5h6v6"/></svg></span><span>Sales Pipeline</span></a>
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M7 3h8l5 5v13H4V3h3zm8 0v6h5M8 13h8M8 17h8"/></svg></span><span>Quotation</span></a>
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5M8 17h3"/></svg></span><span>Transaction Request</span></a>
-        </nav>
-
-        <div class="nav-caption section-caption">ANALYTICS & SETTINGS</div>
-        <nav class="navigation" aria-label="Analisis dan pengaturan">
-            <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l3-4 3 2 5-7"/></svg></span><span>Sales Report</span></a>
-            <?php if ($isAdmin): ?>
-                <a class="nav-link" href="#"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1l-.2.1-3-1.7.1-.2a1.7 1.7 0 0 0-.1-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 1-1.6l-.1-.2 1.7-3 .2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1l.2-.1 3 1.7-.1.2a1.7 1.7 0 0 0 .1 1.8l.1.2V15z"/></svg></span><span>User Management</span></a>
-            <?php endif; ?>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="help-card">
-                <div class="help-icon">?</div>
-                <div><b>Butuh bantuan?</b><p>Hubungi administrator AIM PSS untuk bantuan sistem.</p></div>
-            </div>
-            <a class="logout-link" href="logout.php" onclick="return confirm('Apakah Anda yakin ingin keluar?')">
-                <span class="logout-icon">↪</span> Logout
-            </a>
-            <div class="version">AIM PSS <span>•</span> Version 2.0</div>
-        </div>
-    </aside>
+    <?php include __DIR__ . '/sidebar.php'; ?>
 
     <div class="main-area">
         <header class="topbar">
@@ -275,25 +235,6 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
     </div>
 </div>
 <div class="mobile-overlay" id="mobileOverlay"></div>
-<script>
-(function () {
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('mobileOverlay');
-    const openButton = document.getElementById('menuToggle');
-    const closeButton = document.getElementById('sidebarClose');
-
-    function closeSidebar() {
-        sidebar.classList.remove('open');
-        overlay.classList.remove('show');
-    }
-
-    openButton?.addEventListener('click', function () {
-        sidebar.classList.add('open');
-        overlay.classList.add('show');
-    });
-    closeButton?.addEventListener('click', closeSidebar);
-    overlay?.addEventListener('click', closeSidebar);
-})();
-</script>
+<script src="js/sidebar.js?v=1.0" defer></script>
 </body>
 </html>
