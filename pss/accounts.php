@@ -132,6 +132,8 @@ foreach ($accounts as $account) {
         .account-validation-warning{margin:0 0 16px;padding:12px 15px;border:1px solid #f2b8b5;border-left:4px solid #d94841;border-radius:9px;background:#fff4f3;color:#9f2924;font-size:13px;line-height:1.5}
         .account-validation-warning strong{display:block;margin-bottom:3px}
         .account-form :is(input,select,textarea).field-invalid{border-color:#d94841!important;box-shadow:0 0 0 3px rgba(217,72,65,.10)!important}
+        /* Pastikan atribut hidden tetap menang atas CSS label/grid dari stylesheet utama. */
+        #createReferenceNameWrap[hidden],#editReferenceNameWrap[hidden]{display:none!important}
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
