@@ -34,7 +34,7 @@ if (!function_exists('aimSidebarActive')) {
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span>
             <span>Sales Activity</span>
         </a>
-        <a class="nav-link<?= aimSidebarActive($currentSidebarPage, ['account-management.php', 'account_management.php', 'accountmanagement.php']) ?>" href="#">
+        <a class="nav-link<?= aimSidebarActive($currentSidebarPage, ['account-management.php', 'account_management.php', 'accountmanagement.php']) ?>" href="accounts.php">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4"/></svg></span>
             <span>Account Management</span>
         </a>
