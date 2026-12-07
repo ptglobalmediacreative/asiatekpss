@@ -188,19 +188,18 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan, Badan Usaha</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th>Potensi Pembelian Tahunan</th><th>Kompetitor</th><th>Nama PIC</th><th>Nomor HP PIC</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
-                            <tr><td colspan="14" class="um-empty">Belum ada data account.</td></tr>
+                            <tr><td colspan="13" class="um-empty">Belum ada data account.</td></tr>
                         <?php else: foreach ($accounts as $i => $a):
                             $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '']));
                         ?>
                             <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>">
                                 <td><?= $i + 1 ?></td>
                                 <td><span class="customer-id-badge"><?= h($a['customer_id'] ?? '-') ?></span></td>
-                                <td><div class="um-person"><span class="um-avatar"><?= h(strtoupper(substr((string)$a['company_name'], 0, 1))) ?></span><strong><?= h($a['company_name']) ?></strong></div></td>
-                                <td><?= h($a['business_type']) ?></td>
+                                <td><div class="um-person"><span class="um-avatar"><?= h(strtoupper(substr((string)$a['company_name'], 0, 1))) ?></span><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
                                 <td><span class="um-role"><?= h($a['customer_type']) ?></span></td>
                                 <td><?= h($a['business_sector'] === 'Lainnya' && !empty($a['business_sector_other']) ? 'Lainnya: ' . $a['business_sector_other'] : $a['business_sector']) ?></td>
                                 <td><?= h($a['business_type_detail']) ?></td>
@@ -390,7 +389,7 @@ foreach ($accounts as $account) {
         tbody.querySelector('.um-empty-row')?.remove();
         if (!rows.length && allRows.length > 0) {
             const tr = document.createElement('tr'); tr.className = 'um-empty-row';
-            tr.innerHTML = '<td colspan="14" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
+            tr.innerHTML = '<td colspan="13" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);
         }
         rowCount.textContent = `of ${rows.length} accounts`;
@@ -411,16 +410,18 @@ foreach ($accounts as $account) {
 
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const fields = [
-        ['Customer ID','customer_id'],['Nama Perusahaan','company_name'],['Badan Usaha','business_type'],['Tipe Customer','customer_type'],
-        ['Sektor Usaha','business_sector'],['Sektor Usaha Lainnya','business_sector_other'],['Jenis Usaha','business_type_detail'],['Kota','city'],
+        ['Customer ID','customer_id'],['Nama Perusahaan, Badan Usaha','company_business_type'],['Tipe Customer','customer_type'],
+        ['Sektor Usaha','business_sector'],['Jenis Usaha','business_type_detail'],['Kota','city'],
         ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],
         ['Alamat Lengkap','full_address'],['Nama PIC','pic_name'],['Nomor HP PIC','pic_phone'],
         ['Email PIC','pic_email'],['NPWP','npwp']
     ];
     document.querySelectorAll('.js-detail-account').forEach(btn => btn.addEventListener('click', () => {
         const a = JSON.parse(btn.dataset.account || '{}');
-        document.getElementById('detailAccountContent').innerHTML = fields.map(([label,key]) =>
-            `<div class="um-detail-item ${key === 'full_address' ? 'um-full' : ''}"><span>${esc(label)}</span><strong>${esc(a[key] || '-')}</strong></div>`
+        const detailAccount = {...a, company_business_type: [a.company_name, a.business_type].filter(Boolean).join(', ')};
+        const visibleFields = fields.filter(([label]) => !(label === 'Sektor Usaha Lainnya' && a.business_sector !== 'Lainnya'));
+        document.getElementById('detailAccountContent').innerHTML = visibleFields.map(([label,key]) =>
+            `<div class="um-detail-item ${key === 'full_address' ? 'um-full' : ''}"><span>${esc(label)}</span><strong>${esc(detailAccount[key] || '-')}</strong></div>`
         ).join('') + `<div class="um-detail-item um-full"><span>Dokumen NPWP</span>${a.npwp_file ? `<a class="um-document-link" href="uploads/npwp/${encodeURIComponent(a.npwp_file)}" target="_blank" rel="noopener">Lihat Dokumen NPWP</a>` : '<strong>-</strong>'}</div>`;
         openModal(document.getElementById('detailModal'));
     }));
@@ -453,9 +454,9 @@ foreach ($accounts as $account) {
     }));
 
     document.getElementById('exportAccounts')?.addEventListener('click', () => {
-        const headers = ['Customer ID','Nama Perusahaan','Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
-        const keys = ['customer_id','company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'];
-        const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => a[k] || ''); })]
+        const headers = ['Customer ID','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
+        const keys = ['customer_id','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email','npwp'];
+        const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => k === 'company_business_type' ? [a.company_name, a.business_type].filter(Boolean).join(', ') : (a[k] || '')); })]
             .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
         const a = document.createElement('a'); a.href = url; a.download = 'aim-pss-accounts.csv'; a.click(); URL.revokeObjectURL(url);
