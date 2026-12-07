@@ -17,6 +17,15 @@ require_once $configPath;
 
 $fullName = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'User';
 $role = $_SESSION['role'] ?? 'User';
+$profilePhoto = null;
+
+try {
+    $profileStmt = $pdo->prepare('SELECT profile_photo FROM users WHERE id = :id LIMIT 1');
+    $profileStmt->execute(['id' => $_SESSION['user_id']]);
+    $profilePhoto = $profileStmt->fetchColumn() ?: null;
+} catch (Throwable $e) {
+    // Kolom profile_photo perlu ditambahkan melalui SQL migrasi yang disertakan.
+}
 
 function h($value): string
 {
@@ -42,7 +51,7 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
-    <link rel="stylesheet" href="css/dashboard.css?v=3.0">
+    <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -96,11 +105,7 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
         <header class="topbar">
             <div class="topbar-left">
                 <button class="menu-toggle" id="menuToggle" type="button" aria-label="Buka menu">☰</button>
-                <div class="search-box">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-                    <input type="search" placeholder="Search..." aria-label="Search">
-                    <span class="search-shortcut">⌘ K</span>
-                </div>
+                <span class="topbar-section-title">AIM PSS <span>/</span> Dashboard</span>
             </div>
             <div class="topbar-right">
                 <button class="icon-button notification-button" type="button" aria-label="Notifikasi">
@@ -108,11 +113,17 @@ $isAdmin = in_array(strtolower((string) $role), ['admin', 'administrator', 'supe
                     <i></i>
                 </button>
                 <span class="topbar-divider"></span>
-                <div class="profile">
-                    <div class="avatar"><?= h($initials) ?></div>
+                <a class="profile profile-link" href="profile.php" title="Edit profil dan pengaturan akun">
+                    <div class="avatar">
+                        <?php if ($profilePhoto): ?>
+                            <img src="<?= h($profilePhoto) ?>" alt="Foto profil">
+                        <?php else: ?>
+                            <?= h($initials) ?>
+                        <?php endif; ?>
+                    </div>
                     <div class="profile-info"><b><?= h($fullName) ?></b><span><?= h($displayRole) ?></span></div>
                     <span class="profile-chevron">⌄</span>
-                </div>
+                </a>
             </div>
         </header>
 
