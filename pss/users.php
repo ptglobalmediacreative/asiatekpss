@@ -211,9 +211,10 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
                 <article class="um-summary-card"><span class="um-summary-icon">✓</span><div><small>User Aktif</small><strong><?= number_format($activeUsers) ?></strong></div></article>
             </section>
 
-            <section class="um-card um-add-user-panel" id="addUserPanel"<?= $showAddForm ? '' : ' hidden' ?>>
+            <div class="um-modal-backdrop" id="addUserPanel"<?= $showAddForm ? '' : ' hidden' ?> role="presentation">
+                <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="addUserTitle">
                 <div class="um-card-title um-form-heading">
-                    <div><span class="um-form-kicker">FORMULIR PENGGUNA</span><h2>Tambah User Baru</h2><p>Lengkapi informasi karyawan untuk membuat akun akses sistem.</p></div>
+                    <div><span class="um-form-kicker">FORMULIR PENGGUNA</span><h2 id="addUserTitle">Tambah User Baru</h2><p>Lengkapi informasi karyawan untuk membuat akun akses sistem.</p></div>
                     <div class="um-form-heading-actions">
                         <span class="um-required">* Wajib diisi</span>
                         <button type="button" class="um-close-form" id="closeAddUser">Tutup</button>
@@ -234,7 +235,8 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
                     </div>
                     <div class="um-actions"><span>Akun baru akan dibuat dengan status aktif dan akses standar Sales.</span><button type="submit" class="um-primary">＋ Tambahkan User</button></div>
                 </form>
-            </section>
+                </section>
+            </div>
 
             <section class="um-card">
                 <div class="um-card-title um-list-heading">
@@ -279,23 +281,36 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
 <script src="js/sidebar.js?v=1.0" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const panel = document.getElementById('addUserPanel');
+    const modal = document.getElementById('addUserPanel');
     const openButton = document.getElementById('toggleAddUser');
     const closeButton = document.getElementById('closeAddUser');
-    if (!panel || !openButton) return;
+    const dialog = modal ? modal.querySelector('.um-modal-card') : null;
+    if (!modal || !openButton || !dialog) return;
 
-    function setFormOpen(open) {
-        panel.hidden = !open;
-        openButton.setAttribute('aria-expanded', open ? 'true' : 'false');
-        openButton.innerHTML = '<span class="um-toggle-icon">＋</span> Tambah User Baru';
-        if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    function openModal() {
+        modal.hidden = false;
+        document.body.classList.add('um-modal-open');
+        openButton.setAttribute('aria-expanded', 'true');
+        const firstInput = modal.querySelector('input:not([type="hidden"])');
+        if (firstInput) firstInput.focus();
     }
 
-    openButton.addEventListener('click', function () {
-        setFormOpen(panel.hidden);
+    function closeModal() {
+        modal.hidden = true;
+        document.body.classList.remove('um-modal-open');
+        openButton.setAttribute('aria-expanded', 'false');
+        openButton.focus();
+    }
+
+    openButton.addEventListener('click', openModal);
+    if (closeButton) closeButton.addEventListener('click', closeModal);
+
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal) closeModal();
     });
-    if (closeButton) closeButton.addEventListener('click', function () {
-        setFormOpen(false);
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closeModal();
     });
 });
 </script>
