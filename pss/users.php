@@ -30,7 +30,8 @@ function h($value): string
 }
 
 $role = strtolower((string) ($_SESSION['role'] ?? ''));
-if (!in_array($role, ['admin', 'administrator', 'superadmin'], true)) {
+$isAdmin = in_array($role, ['admin', 'administrator', 'superadmin'], true);
+if (!$isAdmin) {
     http_response_code(403);
     exit('Akses ditolak. Halaman ini hanya dapat diakses oleh administrator.');
 }
@@ -202,7 +203,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <title>User Management | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.1">
-    <link rel="stylesheet" href="css/users.css?v=2.0">
+    <link rel="stylesheet" href="css/users.css?v=3.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -445,6 +446,14 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     }));
     if (document.querySelector('.um-notice.error') && <?= json_encode($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_action'] ?? 'create') === 'create')) ?>) {
         openModal(document.getElementById('createModal'));
+    }
+    if (document.querySelector('.um-notice.error') && <?= json_encode($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['form_action'] ?? '') === 'update')) ?>) {
+        const posted = <?= json_encode(array_intersect_key($_POST, array_flip(['user_id','full_name','birth_place','birth_date','phone','employee_id','position','email','username'])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        document.getElementById('edit_user_id').value = posted.user_id || '';
+        ['full_name','birth_place','birth_date','phone','employee_id','position','email','username'].forEach(key => {
+            document.getElementById('edit_' + key).value = posted[key] || '';
+        });
+        openModal(document.getElementById('editModal'));
     }
 })();
 </script></body>

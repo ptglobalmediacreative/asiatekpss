@@ -98,3 +98,46 @@ body.um-modal-open{overflow:hidden}
  .um-list-heading{align-items:flex-start;flex-direction:column}
  .um-list-heading .um-primary{width:100%}
 }
+
+
+/* Final visual polish */
+.user-management-content{max-width:100%;padding:28px 30px 36px}
+.um-heading{margin-bottom:20px}
+.um-heading h1{font-size:24px;font-weight:800;color:#202a3a}
+.um-summary-card,.um-card{border-color:#e1e5ec;box-shadow:0 4px 18px rgba(26,39,64,.045)}
+.um-card{border-radius:13px;padding:21px}
+.um-list-card{padding:17px 21px}
+.um-list-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.um-list-heading h2{font-size:15px;font-weight:750}
+.um-list-heading p{margin-top:4px}
+.um-table-wrap{border:1px solid #cbd1db;border-radius:10px;box-shadow:0 1px 2px rgba(20,30,50,.03)}
+.um-table{min-width:1050px}
+.um-table th{background:#f1f3f6;border-right:1px solid #c5cbd5;border-bottom:2px solid #aab2bf;padding:13px 14px;color:#273244;font-size:10px;letter-spacing:.25px}
+.um-table td{padding:13px 14px;border-right:1px solid #d2d7df;border-bottom:1px solid #d5dae2;color:#394456;font-size:11px;line-height:1.45}
+.um-table tbody tr:nth-child(even) td{background:#fafbfc}
+.um-table tbody tr:hover td{background:#f2f5fb}
+.um-row-actions{gap:6px}
+.um-action-btn{min-width:58px;padding:7px 11px;border-radius:7px;font-size:10px}
+.um-modal-backdrop{z-index:10000}
+.um-modal-card{border-radius:17px;padding:27px 29px}
+.um-form-heading{padding-bottom:17px;margin-bottom:20px;border-bottom:1px solid #e5e8ee}
+.um-form-heading h2{font-size:19px;letter-spacing:-.35px;color:#202a3a;margin:0 0 5px}
+.um-form-heading p{font-size:11px;line-height:1.5}
+.um-form-kicker{letter-spacing:1.3px}
+.um-close-form{padding:9px 13px;border-color:#d9dee7;border-radius:8px}
+.um-form-grid{gap:16px 18px}
+.um-form-grid label{font-size:11px;color:#364255}
+.um-form-grid input{height:43px;border-color:#d2d8e1;border-radius:8px;font-size:12px}
+.um-form-grid input:focus{border-color:#5968d9;box-shadow:0 0 0 3px rgba(75,91,210,.10)}
+.um-primary{border-radius:8px;min-height:40px;padding:10px 17px;background:#3949c6;border-color:#3949c6;font-size:11px}
+.um-primary:hover{background:#2d3ba9}
+.um-actions{border-color:#e5e8ee}
+.um-detail-grid{border-color:#e0e5ed}
+.um-detail-item{padding:14px 16px;border-color:#e6eaf0}
+.um-detail-item span{font-size:10px;letter-spacing:.1px}
+.um-detail-item strong{font-size:12px}
+@media(max-width:760px){
+ .user-management-content{padding:22px 16px 30px}
+ .um-modal-card{padding:20px 17px}
+ .um-list-heading{align-items:flex-start}
+}
