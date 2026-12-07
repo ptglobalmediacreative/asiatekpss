@@ -211,23 +211,13 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
                 <article class="um-summary-card"><span class="um-summary-icon">✓</span><div><small>User Aktif</small><strong><?= number_format($activeUsers) ?></strong></div></article>
             </section>
 
-            <div class="um-add-toolbar">
-                <div>
-                    <h2>Daftar Pengguna</h2>
-                    <p>Kelola akun yang terdaftar dan tambahkan pengguna baru jika diperlukan.</p>
-                </div>
-                <button type="button" class="um-primary um-add-toggle" id="toggleAddUser"
-                        aria-expanded="<?= $showAddForm ? 'true' : 'false' ?>"
-                        aria-controls="addUserPanel">
-                    <span class="um-toggle-icon"><?= $showAddForm ? '−' : '+' ?></span>
-                    <span><?= $showAddForm ? 'Tutup Form' : 'Tambah User Baru' ?></span>
-                </button>
-            </div>
-
             <section class="um-card um-add-user-panel" id="addUserPanel"<?= $showAddForm ? '' : ' hidden' ?>>
-                <div class="um-card-title">
-                    <div><h2>Tambah User Baru</h2><p>Lengkapi informasi karyawan untuk membuat akun akses sistem.</p></div>
-                    <span class="um-required">* Wajib diisi</span>
+                <div class="um-card-title um-form-heading">
+                    <div><span class="um-form-kicker">FORMULIR PENGGUNA</span><h2>Tambah User Baru</h2><p>Lengkapi informasi karyawan untuk membuat akun akses sistem.</p></div>
+                    <div class="um-form-heading-actions">
+                        <span class="um-required">* Wajib diisi</span>
+                        <button type="button" class="um-close-form" id="closeAddUser">Tutup</button>
+                    </div>
                 </div>
                 <form method="post" class="user-form" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_users']) ?>">
@@ -247,9 +237,16 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
             </section>
 
             <section class="um-card">
-                <div class="um-card-title">
+                <div class="um-card-title um-list-heading">
                     <div><h2>Daftar Pengguna</h2><p>Daftar akun yang sudah terdaftar di AIM PSS.</p></div>
-                    <span class="um-count"><?= number_format($totalUsers) ?> pengguna</span>
+                    <div class="um-list-actions">
+                        <span class="um-count"><?= number_format($totalUsers) ?> pengguna</span>
+                        <button type="button" class="um-primary um-add-toggle" id="toggleAddUser"
+                                aria-expanded="<?= $showAddForm ? 'true' : 'false' ?>"
+                                aria-controls="addUserPanel">
+                            <span class="um-toggle-icon">＋</span> Tambah User Baru
+                        </button>
+                    </div>
                 </div>
                 <div class="um-table-wrap">
                     <table class="um-table">
@@ -282,16 +279,23 @@ $showAddForm = ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
 <script src="js/sidebar.js?v=1.0" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const toggle = document.getElementById('toggleAddUser');
     const panel = document.getElementById('addUserPanel');
-    if (!toggle || !panel) return;
-    toggle.addEventListener('click', function () {
-        const open = panel.hidden;
+    const openButton = document.getElementById('toggleAddUser');
+    const closeButton = document.getElementById('closeAddUser');
+    if (!panel || !openButton) return;
+
+    function setFormOpen(open) {
         panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        toggle.querySelector('.um-toggle-icon').textContent = open ? '−' : '+';
-        toggle.querySelector('span:last-child').textContent = open ? 'Tutup Form' : 'Tambah User Baru';
-        if (open) panel.scrollIntoView({behavior:'smooth', block:'start'});
+        openButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+        openButton.innerHTML = '<span class="um-toggle-icon">＋</span> Tambah User Baru';
+        if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    openButton.addEventListener('click', function () {
+        setFormOpen(panel.hidden);
+    });
+    if (closeButton) closeButton.addEventListener('click', function () {
+        setFormOpen(false);
     });
 });
 </script>
