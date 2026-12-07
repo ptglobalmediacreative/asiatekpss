@@ -1,321 +1,7 @@
-/* AIM PSS User Management — standalone stylesheet */
-:root {
-  font-family: Inter, Arial, sans-serif;
-  color: #263247;
-  background: #f4f6fa;
-  font-synthesis: none;
-}
-* {
-  box-sizing: border-box;
-}
-html,
-body {
-  margin: 0;
-  min-height: 100%;
-  font-family: Inter, Arial, sans-serif;
-  background: #f4f6fa;
-  color: #263247;
-}
-body {
-  font-size: 13px;
-}
-a {
-  color: inherit;
-  text-decoration: none;
-}
-button,
-input {
-  font: inherit;
-}
-button {
-  cursor: pointer;
-}
-.app-shell {
-  display: flex;
-  min-height: 100vh;
-  width: 100%;
-  background: #f4f6fa;
-}
-.sidebar {
-  width: 258px;
-  min-width: 258px;
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  padding: 22px 16px 16px;
-  background: linear-gradient(160deg, #20242d 0%, #121722 100%);
-  color: #fff;
-  box-shadow: 5px 0 24px rgba(20, 28, 45, 0.1);
-  overflow-y: auto;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 8px 24px;
-  position: relative;
-}
-.brand-logo {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 12px;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-.brand-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.brand-name {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.brand-name strong {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-  color: #fff;
-}
-.brand-name span {
-  font-size: 10px;
-  color: #aeb6c5;
-}
-.sidebar-close {
-  display: none;
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  color: #fff;
-  font-size: 22px;
-}
-.nav-caption {
-  padding: 15px 10px 8px;
-  color: #929bad;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 1.25px;
-}
-.navigation {
-  display: grid;
-  gap: 4px;
-}
-.nav-link {
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 11px;
-  border-radius: 9px;
-  color: #c5ccda;
-  font-size: 11px;
-  font-weight: 600;
-  transition: 0.18s;
-}
-.nav-link:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-}
-.nav-link.active {
-  background: linear-gradient(
-    100deg,
-    rgba(211, 174, 75, 0.25),
-    rgba(211, 174, 75, 0.08)
-  );
-  color: #f2d58a;
-  box-shadow: inset 3px 0 #d4ad4a;
-}
-.nav-icon {
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 18px;
-}
-.nav-icon svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.sidebar-bottom {
-  margin-top: auto;
-  padding-top: 20px;
-}
-.help-card {
-  display: flex;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.055);
-  color: #dce1e9;
-}
-.help-icon {
-  width: 23px;
-  height: 23px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(213, 176, 79, 0.2);
-  color: #f0d48b;
-  font-weight: 800;
-  flex: 0 0 23px;
-}
-.help-card b {
-  font-size: 10px;
-}
-.help-card p {
-  font-size: 9px;
-  line-height: 1.5;
-  color: #aeb6c5;
-  margin: 4px 0 0;
-}
-.logout-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 11px;
-  color: #d9deea;
-  font-size: 11px;
-  border-radius: 8px;
-}
-.logout-link:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-.logout-icon {
-  font-size: 17px;
-}
-.version {
-  padding: 12px 10px 0;
-  color: #858fa1;
-  font-size: 9px;
-}
-.version span {
-  color: #d3ae4b;
-  padding: 0 4px;
-}
-.main-area {
-  width: calc(100% - 258px);
-  min-height: 100vh;
-  margin-left: 258px;
-  min-width: 0;
-}
-.topbar {
-  height: 68px;
-  position: sticky;
-  top: 0;
-  z-index: 500;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 30px;
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1px solid #e7eaf0;
-  backdrop-filter: blur(12px);
-}
-.topbar-left,
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-.topbar-section-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: #485367;
-}
-.topbar-section-title span {
-  padding: 0 7px;
-  color: #aeb6c3;
-}
-.menu-toggle {
-  display: none;
-  border: 0;
-  background: transparent;
-  font-size: 20px;
-  color: #344054;
-}
-.topbar-right {
-  gap: 14px;
-}
-.icon-button {
-  width: 34px;
-  height: 34px;
-  border: 1px solid #e7eaf0;
-  border-radius: 9px;
-  background: #fff;
-  color: #647084;
-  display: grid;
-  place-items: center;
-}
-.icon-button svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-}
-.icon-button i {
-  display: none;
-}
-.topbar-divider {
-  height: 26px;
-  width: 1px;
-  background: #e6e9ef;
-}
-.profile {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.avatar {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: #e9edf9;
-  color: #3949a9;
-  font-size: 11px;
-  font-weight: 800;
-}
-.avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.profile-info {
-  display: grid;
-  gap: 3px;
-}
-.profile-info b {
-  font-size: 10px;
-  color: #273247;
-}
-.profile-info span {
-  font-size: 9px;
-  color: #8992a1;
-}
-.profile-chevron {
-  color: #8992a1;
-}
-.content {
-  padding: 30px;
+/* AIM PSS User Management — page-only styles.
+   Shell, topbar and sidebar are intentionally inherited from dashboard.css/sidebar.css. */
+.user-management-content {
+  padding: 30px 32px 38px;
   max-width: 1600px;
   margin: 0 auto;
 }
@@ -330,25 +16,25 @@ button {
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1.4px;
-  color: #9a7a2d;
+  color: #a18032;
 }
 .um-heading h1 {
   font-size: 25px;
   line-height: 1.2;
   margin: 7px 0;
-  color: #202a3a;
+  color: #20283a;
   font-weight: 800;
   letter-spacing: -0.5px;
 }
 .um-heading p {
   margin: 0;
-  color: #7c8798;
+  color: #8d96a6;
   font-size: 11px;
 }
 .um-back {
   font-size: 10px;
   font-weight: 700;
-  color: #5363c7;
+  color: #4d57e8;
   padding: 9px 12px;
   border: 1px solid #dfe4f2;
   border-radius: 8px;
@@ -442,6 +128,7 @@ button {
   padding: 10px 15px;
   font-size: 10px;
   font-weight: 700;
+  cursor: pointer;
   box-shadow: 0 3px 8px rgba(57, 73, 184, 0.14);
 }
 .um-primary:hover {
@@ -449,11 +136,6 @@ button {
 }
 .um-list-card {
   padding: 17px 20px;
-}
-.um-list-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 .um-table-wrap {
   width: 100%;
@@ -501,6 +183,12 @@ button {
 .um-table tbody tr:hover td {
   background: #f3f6fc;
 }
+.um-table td small {
+  display: block;
+  margin-top: 4px;
+  color: #8992a1;
+  font-size: 9px;
+}
 .um-action-head,
 .um-action-cell {
   text-align: center !important;
@@ -518,14 +206,12 @@ button {
   padding: 7px 10px;
   font-size: 9px;
   font-weight: 700;
+  cursor: pointer;
 }
 .um-action-btn.edit {
   background: #f5f6ff;
   border-color: #dfe2ff;
   color: #3949b8;
-}
-.um-action-btn:hover {
-  filter: brightness(0.97);
 }
 .um-status {
   display: inline-flex;
@@ -603,6 +289,7 @@ button {
   padding: 8px 12px;
   font-size: 10px;
   font-weight: 700;
+  cursor: pointer;
 }
 .um-form-grid {
   display: grid;
@@ -693,71 +380,13 @@ button {
 body.um-modal-open {
   overflow: hidden;
 }
-@media (max-width: 900px) {
-  .sidebar {
-    width: 235px;
-    min-width: 235px;
-  }
-  .main-area {
-    width: calc(100% - 235px);
-    margin-left: 235px;
-  }
-  .content {
-    padding: 24px 20px;
-  }
-}
-@media (max-width: 700px) {
-  .sidebar {
-    transform: translateX(-100%);
-    transition: transform 0.22s ease;
-    width: 270px;
-    min-width: 270px;
-  }
-  .sidebar.open {
-    transform: translateX(0);
-  }
-  .sidebar-close {
-    display: block;
-  }
-  .main-area {
-    width: 100%;
-    margin-left: 0;
-  }
-  .topbar {
-    height: 60px;
-    padding: 0 15px;
-  }
-  .menu-toggle {
-    display: block;
-  }
-  .topbar-section-title {
-    font-size: 10px;
-  }
-  .profile-info,
-  .profile-chevron,
-  .topbar-divider {
-    display: none;
-  }
-  .content {
-    padding: 22px 15px;
+@media (max-width: 800px) {
+  .user-management-content {
+    padding: 22px 16px 30px;
   }
   .um-heading {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .um-summary {
-    grid-template-columns: 1fr 1fr;
-    gap: 9px;
-  }
-  .um-summary-card {
-    padding: 13px;
-  }
-  .um-summary-icon {
-    width: 32px;
-    height: 32px;
-  }
-  .um-summary-card strong {
-    font-size: 19px;
   }
   .um-list-heading {
     align-items: flex-start;
