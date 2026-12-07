@@ -770,3 +770,16 @@ body.um-modal-open {
     grid-column: 1 / -1;
   }
 }
+
+/* Conditional custom sector input shown when Sektor Usaha = Lainnya */
+.account-sector-other-field[hidden] {
+  display: none !important;
+}
+.account-sector-other-field {
+  grid-column: span 1;
+}
+@media (max-width: 700px) {
+  .account-sector-other-field {
+    grid-column: 1 / -1;
+  }
+}
