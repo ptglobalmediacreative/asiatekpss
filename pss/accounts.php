@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!hash_equals($_SESSION['csrf_accounts'], $token)) {
         $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
-    } elseif (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email'])), true)) {
+    } elseif (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_type_detail','city','province','annual_purchase_potential','current_supplier','full_address','pic_name','pic_phone','pic_email'])), true)) {
         $error = 'Mohon lengkapi semua kolom wajib.';
     } elseif (!in_array($old['business_type'], $businessTypes, true) || !in_array($old['customer_type'], $customerTypes, true) || !in_array($old['business_sector'], $sectors, true)) {
         $error = 'Pilihan kategori tidak valid.';
@@ -122,6 +122,11 @@ foreach ($accounts as $account) {
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
     <link rel="stylesheet" href="css/account-management.css?v=3.0">
+    <style>
+        .account-validation-warning{margin:0 0 16px;padding:12px 15px;border:1px solid #f2b8b5;border-left:4px solid #d94841;border-radius:9px;background:#fff4f3;color:#9f2924;font-size:13px;line-height:1.5}
+        .account-validation-warning strong{display:block;margin-bottom:3px}
+        .account-form :is(input,select,textarea).field-invalid{border-color:#d94841!important;box-shadow:0 0 0 3px rgba(217,72,65,.10)!important}
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -238,6 +243,7 @@ foreach ($accounts as $account) {
         <form method="post" enctype="multipart/form-data" class="account-form" autocomplete="off">
             <input type="hidden" name="form_action" value="create">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
+            <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
             <div class="um-form-grid">
                 <div class="customer-id-info um-full"><span>Customer ID</span><strong>Otomatis dibuat setelah account disimpan</strong></div>
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh : Asiatek Indo Makmur "></label>
@@ -273,6 +279,7 @@ foreach ($accounts as $account) {
             <input type="hidden" name="form_action" value="update">
             <input type="hidden" name="account_id" id="edit_account_id">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
+            <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
             <div class="um-form-grid">
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" id="edit_company_name" maxlength="180" required></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" id="edit_business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -321,6 +328,41 @@ foreach ($accounts as $account) {
     const modals = modalIds.map(id => document.getElementById(id));
     function openModal(modal) { if (modal) { modal.hidden = false; document.body.classList.add('um-modal-open'); } }
     function closeModal(modal) { if (modal) { modal.hidden = true; if (!modals.some(m => !m.hidden)) document.body.classList.remove('um-modal-open'); } }
+
+    // Validasi di dalam modal: tampilkan warning dan arahkan pengguna ke kolom yang belum lengkap.
+    document.querySelectorAll('.account-form').forEach(form => {
+        const warning = form.querySelector('.account-validation-warning');
+        form.addEventListener('submit', event => {
+            form.querySelectorAll('.field-invalid').forEach(el => el.classList.remove('field-invalid'));
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                const invalidFields = Array.from(form.querySelectorAll('input, select, textarea'))
+                    .filter(el => el.willValidate && !el.checkValidity());
+                invalidFields.forEach(el => el.classList.add('field-invalid'));
+                if (warning) {
+                    warning.hidden = false;
+                    warning.innerHTML = '<strong>Data belum lengkap.</strong> Mohon periksa kolom bertanda * dan lengkapi semua data wajib sebelum menyimpan.';
+                }
+                const firstInvalid = invalidFields[0];
+                if (firstInvalid) {
+                    firstInvalid.scrollIntoView({behavior:'smooth', block:'center'});
+                    window.setTimeout(() => firstInvalid.reportValidity(), 250);
+                }
+                return;
+            }
+            if (warning) warning.hidden = true;
+        });
+        form.querySelectorAll('input, select, textarea').forEach(field => {
+            field.addEventListener('input', () => {
+                if (field.checkValidity()) field.classList.remove('field-invalid');
+                if (warning && !form.querySelector('.field-invalid') && form.checkValidity()) warning.hidden = true;
+            });
+            field.addEventListener('change', () => {
+                if (field.checkValidity()) field.classList.remove('field-invalid');
+                if (warning && !form.querySelector('.field-invalid') && form.checkValidity()) warning.hidden = true;
+            });
+        });
+    });
     document.getElementById('openCreateModal')?.addEventListener('click', () => openModal(document.getElementById('createModal')));
     document.querySelectorAll('.js-close-modal').forEach(b => b.addEventListener('click', () => closeModal(b.closest('.um-modal-backdrop'))));
     modals.forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m); }));
