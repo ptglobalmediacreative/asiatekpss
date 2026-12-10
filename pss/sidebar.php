@@ -10,8 +10,11 @@
  */
 
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
-$currentRole = strtolower((string) ($_SESSION['role'] ?? ''));
-$isSidebarAdmin = in_array($currentRole, ['admin', 'administrator', 'superadmin'], true);
+$currentRole = strtolower(trim((string) ($_SESSION['role'] ?? '')));
+$currentRole = preg_replace('/[\s_-]+/', '', $currentRole);
+
+// Menu User Management hanya ditampilkan untuk IT Support dan Direksi.
+$isSidebarAdmin = in_array($currentRole, ['itsupport', 'direksi'], true);
 
 if (!function_exists('aim_sidebar_active')) {
     function aim_sidebar_active(string $page, array $pages): string
