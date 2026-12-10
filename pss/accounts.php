@@ -307,7 +307,7 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Sales</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
@@ -323,7 +323,7 @@ foreach ($accounts as $account) {
                                 <td><?= h($a['business_sector'] === 'Lainnya' && !empty($a['business_sector_other']) ? 'Lainnya: ' . $a['business_sector_other'] : $a['business_sector']) ?></td>
                                 <td><?= h($a['business_type_detail']) ?></td>
                                 <td><?= h($a['city']) ?></td>
-                                <td><?= h($a['province'] ?? '') ?></td>
+                                <td><?= h($a['sales'] ?? '') ?></td>
                                 <td class="um-action-cell">
                                     <div class="um-row-actions">
                                         <button type="button" class="um-icon-action js-edit-account" title="Edit" aria-label="Edit account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
