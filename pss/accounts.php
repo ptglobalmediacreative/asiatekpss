@@ -1,4 +1,6 @@
 <?php
+// Seluruh timestamp input account menggunakan zona waktu Indonesia Barat.
+date_default_timezone_set('Asia/Jakarta');
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 if (empty($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/config/config.php';
@@ -182,7 +184,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $params['npwp_file'] = $uploadName;
                 $params['created_by'] = $currentUserId; $params['assigned_to'] = $postedAssignee;
-                $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,lead_source,reference_name,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by,assigned_to) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:lead_source,:reference_name,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by,:assigned_to)';
+                $params['created_at'] = date('Y-m-d H:i:s'); // Waktu input pertama dalam WIB.
+                $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,lead_source,reference_name,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by,assigned_to,created_at) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:lead_source,:reference_name,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by,:assigned_to,:created_at)';
                 $pdo->prepare($sql)->execute($params);
 
                 // Customer ID memakai ID auto-increment agar urut dan aman dari benturan nomor.
@@ -228,6 +231,21 @@ foreach ($accounts as $account) {
         $availableSectors[] = $sectorValue;
     }
 }
+
+// Daftar bulan dibuat dari tanggal input customer yang sudah tersimpan.
+$monthNamesId = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+$availableMonths = [];
+foreach ($accounts as $account) {
+    $createdAt = trim((string)($account['created_at'] ?? ''));
+    if ($createdAt === '' || $createdAt === '0000-00-00 00:00:00') continue;
+    try {
+        $createdDate = new DateTimeImmutable($createdAt, new DateTimeZone('Asia/Jakarta'));
+        $monthKey = $createdDate->format('Y-m');
+        $monthLabel = $monthNamesId[(int)$createdDate->format('n')] . ' ' . $createdDate->format('Y');
+        $availableMonths[$monthKey] = $monthLabel;
+    } catch (Throwable $e) {}
+}
+krsort($availableMonths);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -297,6 +315,10 @@ foreach ($accounts as $account) {
                             <option value="">Semua Sektor</option>
                             <?php foreach ($availableSectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
+                        <select id="monthFilter" class="um-filter">
+                            <option value="">Semua Bulan</option>
+                            <?php foreach ($availableMonths as $monthKey => $monthLabel): ?><option value="<?= h($monthKey) ?>"><?= h($monthLabel) ?></option><?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="um-toolbar-right">
                         <button type="button" class="um-export" id="exportAccounts">⇧ Export</button>
@@ -307,17 +329,30 @@ foreach ($accounts as $account) {
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Tanggal Input</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Actions</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
-                            <tr><td colspan="9" class="um-empty">Belum ada data account.</td></tr>
+                            <tr><td colspan="10" class="um-empty">Belum ada data account.</td></tr>
                         <?php else: foreach ($accounts as $i => $a):
                             $searchText = strtolower(implode(' ', [$a['customer_id'] ?? '', $a['company_name'] ?? '', $a['pic_name'] ?? '', $a['city'] ?? '', $a['pic_email'] ?? '', $a['pic_phone'] ?? '', $a['business_type_detail'] ?? '', $a['business_sector_other'] ?? '', $a['province'] ?? '', $a['annual_purchase_potential'] ?? '', $a['current_supplier'] ?? '', $a['lead_source'] ?? '', $a['reference_name'] ?? '']));
                         ?>
-                            <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>">
+                            <?php
+                                $accountCreatedAt = trim((string)($a['created_at'] ?? ''));
+                                $accountMonth = '';
+                                $accountCreatedLabel = '-';
+                                if ($accountCreatedAt !== '' && $accountCreatedAt !== '0000-00-00 00:00:00') {
+                                    try {
+                                        $accountCreatedDate = new DateTimeImmutable($accountCreatedAt, new DateTimeZone('Asia/Jakarta'));
+                                        $accountMonth = $accountCreatedDate->format('Y-m');
+                                        $accountCreatedLabel = $accountCreatedDate->format('d-m-Y H:i') . ' WIB';
+                                    } catch (Throwable $e) {}
+                                }
+                            ?>
+                            <tr data-search="<?= h($searchText) ?>" data-customer="<?= h($a['customer_type']) ?>" data-sector="<?= h($a['business_sector']) ?>" data-month="<?= h($accountMonth) ?>">
                                 <td><?= $i + 1 ?></td>
                                 <td><span class="customer-id-badge"><?= h($a['customer_id'] ?? '-') ?></span></td>
+                                <td><?= h($accountCreatedLabel) ?></td>
                                 <td><div class="um-person"></span><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
                                 <td><span class="um-role"><?= h($a['customer_type']) ?></span></td>
                                 <td><?= h($a['business_sector'] === 'Lainnya' && !empty($a['business_sector_other']) ? 'Lainnya: ' . $a['business_sector_other'] : $a['business_sector']) ?></td>
@@ -501,6 +536,7 @@ foreach ($accounts as $account) {
     const search = document.getElementById('accountSearch');
     const customer = document.getElementById('customerFilter');
     const sector = document.getElementById('sectorFilter');
+    const month = document.getElementById('monthFilter');
     const pageSize = document.getElementById('rowsPerPage');
     const pagination = document.getElementById('accountPagination');
     const rowCount = document.getElementById('rowCount');
@@ -508,7 +544,8 @@ foreach ($accounts as $account) {
     const filtered = () => allRows.filter(r =>
         (!search.value.trim() || r.dataset.search.includes(search.value.toLowerCase().trim())) &&
         (!customer.value || r.dataset.customer === customer.value) &&
-        (!sector.value || r.dataset.sector === sector.value)
+        (!sector.value || r.dataset.sector === sector.value) &&
+        (!month.value || r.dataset.month === month.value)
     );
     function render() {
         const rows = filtered(), size = Number(pageSize.value || 10), pages = Math.max(1, Math.ceil(rows.length / size));
@@ -518,7 +555,7 @@ foreach ($accounts as $account) {
         tbody.querySelector('.um-empty-row')?.remove();
         if (!rows.length && allRows.length > 0) {
             const tr = document.createElement('tr'); tr.className = 'um-empty-row';
-            tr.innerHTML = '<td colspan="9" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
+            tr.innerHTML = '<td colspan="10" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);
         }
         rowCount.textContent = `of ${rows.length} accounts`;
@@ -532,14 +569,14 @@ foreach ($accounts as $account) {
         for (let n = 1; n <= pages; n++) add(String(n), n, false, n === page);
         add('›', page + 1, page >= pages, false);
     }
-    [search, customer, sector, pageSize].forEach(el => {
+    [search, customer, sector, month, pageSize].forEach(el => {
         el.addEventListener('input', () => { page = 1; render(); });
         el.addEventListener('change', () => { page = 1; render(); });
     });
 
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const fields = [
-        ['Customer ID','customer_id'],['Sales','assigned_sales_name'],['Nama Perusahaan, Badan Usaha','company_business_type'],['Tipe Customer','customer_type'],
+        ['Customer ID','customer_id'],['Tanggal Input','created_at_display'],['Sales','assigned_sales_name'],['Nama Perusahaan, Badan Usaha','company_business_type'],['Tipe Customer','customer_type'],
         ['Sektor Usaha','business_sector'],['Jenis Usaha','business_type_detail'],['Kota','city'],
         ['Provinsi','province'],['Potensi Pembelian Tahunan','annual_purchase_potential'],['Kompetitor Saat Ini','current_supplier'],['Lead Source','lead_source'],
         ['Alamat Lengkap','full_address'],['Nama PIC','pic_name'],['Nomor HP PIC','pic_phone'],
@@ -547,7 +584,9 @@ foreach ($accounts as $account) {
     ];
     document.querySelectorAll('.js-detail-account').forEach(btn => btn.addEventListener('click', () => {
         const a = JSON.parse(btn.dataset.account || '{}');
-        const detailAccount = {...a, company_business_type: [a.company_name, a.business_type].filter(Boolean).join(', ')};
+        let createdAtDisplay = '-';
+        if (a.created_at) { const m = String(a.created_at).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); if (m) createdAtDisplay = `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]} WIB`; }
+        const detailAccount = {...a, created_at_display: createdAtDisplay, company_business_type: [a.company_name, a.business_type].filter(Boolean).join(', ')};
         const visibleFields = fields.slice();
         if (a.lead_source === 'Referensi') {
             const leadIndex = visibleFields.findIndex(([label]) => label === 'Lead Source');
@@ -608,8 +647,8 @@ foreach ($accounts as $account) {
     }));
 
     document.getElementById('exportAccounts')?.addEventListener('click', () => {
-        const headers = ['Customer ID','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Lead Source','Nama Referensi','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
-        const keys = ['customer_id','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','assigned_to','full_address','pic_name','pic_phone','pic_email','npwp'];
+        const headers = ['Customer ID','Tanggal Input (WIB)','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Lead Source','Nama Referensi','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
+        const keys = ['customer_id','created_at','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','assigned_to','full_address','pic_name','pic_phone','pic_email','npwp'];
         const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => k === 'company_business_type' ? [a.company_name, a.business_type].filter(Boolean).join(', ') : (a[k] || '')); })]
             .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
