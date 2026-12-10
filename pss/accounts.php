@@ -263,6 +263,12 @@ krsort($availableMonths);
         .account-form :is(input,select,textarea).field-invalid{border-color:#d94841!important;box-shadow:0 0 0 3px rgba(217,72,65,.10)!important}
         /* Pastikan atribut hidden tetap menang atas CSS label/grid dari stylesheet utama. */
         #createReferenceNameWrap[hidden],#editReferenceNameWrap[hidden]{display:none!important}
+        .month-filter-compact{position:relative;display:flex;align-items:center;min-width:0;width:174px;height:40px;border:1px solid #e3e6eb;border-radius:8px;background:#fff;padding:0 9px 0 31px;box-sizing:border-box}
+        .month-filter-icon{position:absolute;left:10px;color:#8a929e;font-size:15px;pointer-events:none}
+        .month-filter-compact .month-filter-input{width:100%;min-width:0;height:36px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent;padding:0 20px 0 0;font:inherit;color:#4b5563}
+        .month-filter-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#f1f2f4;color:#727b87;font-size:17px;line-height:1;cursor:pointer;padding:0}
+        .month-filter-clear:hover{background:#eee3c7;color:#72520b}
+        @media(max-width:700px){.month-filter-compact{width:100%;max-width:174px}}
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,10 +321,11 @@ krsort($availableMonths);
                             <option value="">Semua Sektor</option>
                             <?php foreach ($availableSectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
-                        <select id="monthFilter" class="um-filter">
-                            <option value="">Semua Bulan</option>
-                            <?php foreach ($availableMonths as $monthKey => $monthLabel): ?><option value="<?= h($monthKey) ?>"><?= h($monthLabel) ?></option><?php endforeach; ?>
-                        </select>
+                        <div class="month-filter-compact">
+                            <span class="month-filter-icon" aria-hidden="true">▦</span>
+                            <input type="month" id="monthFilter" class="um-filter month-filter-input" aria-label="Filter bulan input" title="Pilih bulan input">
+                            <button type="button" id="clearMonthFilter" class="month-filter-clear" aria-label="Hapus filter bulan" title="Tampilkan semua bulan">×</button>
+                        </div>
                     </div>
                     <div class="um-toolbar-right">
                         <button type="button" class="um-export" id="exportAccounts">⇧ Export</button>
@@ -537,6 +544,7 @@ krsort($availableMonths);
     const customer = document.getElementById('customerFilter');
     const sector = document.getElementById('sectorFilter');
     const month = document.getElementById('monthFilter');
+    document.getElementById('clearMonthFilter')?.addEventListener('click', () => { month.value = ''; page = 1; render(); });
     const pageSize = document.getElementById('rowsPerPage');
     const pagination = document.getElementById('accountPagination');
     const rowCount = document.getElementById('rowCount');
