@@ -19,26 +19,55 @@ function accountInitials(string $name): string {
 $initials = accountInitials((string)$fullName);
 $displayRole = ucwords(str_replace(['_', '-'], ' ', (string)$roleName));
 
-// Hak akses Account Management berdasarkan role login.
+// Hak input dan visibilitas account berdasarkan matriks role AIM.
 $currentUserId = (int)$_SESSION['user_id'];
 $normalizedRole = strtolower(trim(str_replace(['_', '-'], ' ', (string)$roleName)));
 $isSalesRole = ($normalizedRole === 'sales');
-$canViewAllAccounts = in_array($normalizedRole, ['sales manager','direksi','leader','admin','it support'], true);
-$canAssignSales = $canViewAllAccounts;
+$fullAccessRoles = ['it support', 'direksi', 'admin'];
+$canViewAllAccounts = in_array($normalizedRole, $fullAccessRoles, true);
+$canAssignSales = in_array($normalizedRole, ['it support', 'direksi', 'admin', 'leader', 'sales manager'], true);
 $currentUserLabel = (string)$fullName;
 $assignableUsers = [];
+$allowedAssigneeIds = [];
+$allowedAssignmentRoles = [];
+
+// Role yang boleh dipilih untuk penugasan oleh masing-masing role login.
+$assignmentRoleMatrix = [
+    'it support'    => ['sales', 'sales manager', 'direksi', 'leader', 'admin'],
+    'direksi'       => ['sales', 'sales manager', 'direksi', 'leader', 'admin'],
+    'admin'         => ['sales', 'sales manager', 'direksi', 'leader'],
+    'leader'        => ['sales manager', 'sales'],
+    'sales manager' => ['sales'],
+    'sales'         => [],
+];
+$allowedAssignmentRoles = $assignmentRoleMatrix[$normalizedRole] ?? [];
 try {
     $userRows = $pdo->query("SELECT id, full_name, username, role FROM users ORDER BY full_name ASC, username ASC")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($userRows as $u) {
         $uRole = strtolower(trim(str_replace(['_', '-'], ' ', (string)($u['role'] ?? ''))));
         $u['display_name'] = trim((string)($u['full_name'] ?? '')) ?: (string)($u['username'] ?? ('User #' . $u['id']));
-        if ($uRole === 'sales' || (int)$u['id'] === $currentUserId) $assignableUsers[(int)$u['id']] = $u;
-        if ((int)$u['id'] === $currentUserId) $currentUserLabel = $u['display_name'];
+        $uid = (int)$u['id'];
+        if ($uid === $currentUserId) $currentUserLabel = $u['display_name'];
+
+        // Pengguna sendiri selalu dapat dipilih oleh IT Support, Direksi, Leader, Sales Manager, dan Sales.
+        $isSelfAllowed = ($uid === $currentUserId && $normalizedRole !== 'admin');
+        if ($isSelfAllowed || in_array($uRole, $allowedAssignmentRoles, true)) {
+            $assignableUsers[$uid] = $u;
+            $allowedAssigneeIds[] = $uid;
+        }
     }
 } catch (Throwable $e) {
-    $assignableUsers[$currentUserId] = ['id'=>$currentUserId, 'display_name'=>$currentUserLabel, 'role'=>$roleName];
+    $fallback = ['id'=>$currentUserId, 'display_name'=>$currentUserLabel, 'role'=>$roleName];
+    if ($normalizedRole !== 'admin') {
+        $assignableUsers[$currentUserId] = $fallback;
+        $allowedAssigneeIds[] = $currentUserId;
+    }
 }
-$allowedAssigneeIds = array_map('intval', array_keys($assignableUsers));
+$allowedAssigneeIds = array_values(array_unique(array_map('intval', $allowedAssigneeIds)));
+$defaultAssigneeId = $currentUserId;
+if ($normalizedRole === 'admin' && !empty($allowedAssigneeIds)) {
+    $defaultAssigneeId = (int)$allowedAssigneeIds[0];
+}
 
 
 if (empty($_SESSION['csrf_accounts'])) $_SESSION['csrf_accounts'] = bin2hex(random_bytes(32));
@@ -50,7 +79,7 @@ $success = ''; $error = ''; $openModal = '';
 $old = [
     'company_name'=>'','business_type'=>'','customer_type'=>'','business_sector'=>'','business_sector_other'=>'',
     'business_type_detail'=>'','city'=>'','province'=>'','annual_purchase_potential'=>'','current_supplier'=>'',
-    'lead_source'=>'','reference_name'=>'','assigned_to'=>(string)$currentUserId,
+    'lead_source'=>'','reference_name'=>'','assigned_to'=>(string)$defaultAssigneeId,
     'full_address'=>'','pic_name'=>'','pic_phone'=>'','pic_email'=>'','npwp'=>''
 ];
 
@@ -60,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($old as $key => $_) $old[$key] = trim((string)($_POST[$key] ?? ''));
     $token = (string)($_POST['csrf_token'] ?? '');
     $openModal = $action === 'update' ? 'edit' : 'create';
-    $postedAssignee = $isSalesRole ? $currentUserId : (int)($_POST['assigned_to'] ?? $currentUserId);
+    $postedAssignee = $canAssignSales ? (int)($_POST['assigned_to'] ?? $defaultAssigneeId) : $currentUserId;
     if (!$canAssignSales) $postedAssignee = $currentUserId;
     $old['assigned_to'] = (string)$postedAssignee;
 
@@ -69,13 +98,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
     } elseif (!$canViewAllAccounts && !$isSalesRole) {
         $error = 'Role Anda tidak memiliki akses ke Account Management.';
-    } elseif ($isSalesRole && $action === 'update' && $id > 0) {
-        $ownershipCheck = $pdo->prepare('SELECT id FROM accounts WHERE id = :id AND assigned_to = :uid LIMIT 1');
-        $ownershipCheck->execute(['id'=>$id, 'uid'=>$currentUserId]);
-        if (!$ownershipCheck->fetchColumn()) $error = 'Anda tidak memiliki akses untuk mengubah account ini.';
+    } elseif (!$canViewAllAccounts && $action === 'update' && $id > 0) {
+        if (empty($allowedAssigneeIds)) {
+            $error = 'Role Anda tidak memiliki akses untuk mengubah account.';
+        } else {
+            $placeholders = implode(',', array_fill(0, count($allowedAssigneeIds), '?'));
+            $ownershipCheck = $pdo->prepare('SELECT id FROM accounts WHERE id = ? AND assigned_to IN (' . $placeholders . ') LIMIT 1');
+            $ownershipCheck->execute(array_merge([$id], $allowedAssigneeIds));
+            if (!$ownershipCheck->fetchColumn()) $error = 'Anda tidak memiliki akses untuk mengubah account ini.';
+        }
     }
     if ($error === '' && $canAssignSales && !in_array($postedAssignee, $allowedAssigneeIds, true)) {
-        $error = 'Sales yang dipilih tidak valid.';
+        $error = 'Pilihan penanggung jawab account tidak valid untuk role Anda.';
     }
     if ($error === '') {
         if (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','full_address','pic_name','pic_phone','pic_email'])), true)) {
@@ -143,12 +177,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 try {
     $accountSql = "SELECT a.*, COALESCE(NULLIF(u.full_name, ''), u.username) AS assigned_sales_name, u.username AS assigned_sales_username
                    FROM accounts a LEFT JOIN users u ON u.id = a.assigned_to";
-    if (!$canViewAllAccounts) {
-        $stmtAccounts = $pdo->prepare($accountSql . " WHERE a.assigned_to = :uid ORDER BY a.created_at DESC, a.id DESC");
-        $stmtAccounts->execute(['uid'=>$currentUserId]);
+    if ($canViewAllAccounts) {
+        $accounts = $pdo->query($accountSql . " ORDER BY a.created_at DESC, a.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+    } elseif (!empty($allowedAssigneeIds)) {
+        $placeholders = implode(',', array_fill(0, count($allowedAssigneeIds), '?'));
+        $stmtAccounts = $pdo->prepare($accountSql . " WHERE a.assigned_to IN (" . $placeholders . ") ORDER BY a.created_at DESC, a.id DESC");
+        $stmtAccounts->execute($allowedAssigneeIds);
         $accounts = $stmtAccounts->fetchAll(PDO::FETCH_ASSOC);
     } else {
-        $accounts = $pdo->query($accountSql . " ORDER BY a.created_at DESC, a.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $accounts = [];
     }
 } catch (Throwable $e) {
     $accounts = [];
@@ -296,7 +333,7 @@ foreach ($accounts as $account) {
             <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
             <div class="um-form-grid">
                 <div class="customer-id-info um-full"><span>Customer ID</span><strong>Otomatis dibuat setelah account disimpan</strong></div>
-                <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="create_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>" <?= (int)$u['id']===(int)($old['assigned_to'] ?: $currentUserId)?'selected':'' ?>><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= strtolower((string)($u['role'] ?? ''))==='sales'?' — Sales':'' ?></option><?php endforeach; ?></select><?php else: ?><input value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
+                <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="create_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>" <?= (int)$u['id']===(int)($old['assigned_to'] ?: $defaultAssigneeId)?'selected':'' ?>><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= ' — ' . h(ucwords(str_replace(['_', '-'], ' ', (string)($u['role'] ?? 'User')))) ?></option><?php endforeach; ?></select><?php else: ?><input value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh : Asiatek Indo Makmur "></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['business_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Tipe Customer <em>*</em><select name="customer_type" required><option value="">Pilih Tipe Customer</option><?php foreach ($customerTypes as $v): ?><option value="<?= h($v) ?>" <?= $old['customer_type']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -335,7 +372,7 @@ foreach ($accounts as $account) {
             <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
             <div class="um-form-grid">
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" id="edit_company_name" maxlength="180" required></label>
-                <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="edit_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>"><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= strtolower((string)($u['role'] ?? ''))==='sales'?' — Sales':'' ?></option><?php endforeach; ?></select><?php else: ?><input id="edit_assigned_to_label" value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" id="edit_assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
+                <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="edit_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>"><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= ' — ' . h(ucwords(str_replace(['_', '-'], ' ', (string)($u['role'] ?? 'User')))) ?></option><?php endforeach; ?></select><?php else: ?><input id="edit_assigned_to_label" value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" id="edit_assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" id="edit_business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Tipe Customer <em>*</em><select name="customer_type" id="edit_customer_type" required><option value="">Pilih Tipe Customer</option><?php foreach ($customerTypes as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label>Sektor Usaha <em>*</em><select name="business_sector" id="edit_business_sector" required><option value="">Pilih Sektor Usaha</option><?php foreach ($sectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
