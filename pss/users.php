@@ -29,11 +29,13 @@ function h($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-$role = strtolower((string) ($_SESSION['role'] ?? ''));
-$isAdmin = in_array($role, ['admin', 'administrator', 'superadmin'], true);
-if (!$isAdmin) {
+$role = strtolower(trim(str_replace(['_', '-'], ' ', (string) ($_SESSION['role'] ?? ''))));
+$fullAccessRoles = ['it support', 'direksi', 'admin'];
+$hasFullAccess = in_array($role, $fullAccessRoles, true);
+$canDeleteUsers = in_array($role, ['it support', 'direksi'], true);
+if (!$hasFullAccess) {
     http_response_code(403);
-    exit('Akses ditolak. Halaman ini hanya dapat diakses oleh administrator.');
+    exit('Akses ditolak. Halaman ini hanya dapat diakses oleh IT Support, Direksi, atau Admin.');
 }
 
 if (empty($_SESSION['csrf_users'])) {
@@ -56,7 +58,31 @@ $old = [
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['form_action'] ?? 'create');
-    if ($action === 'update') {
+    if ($action === 'delete') {
+        $id = (int)($_POST['user_id'] ?? 0);
+        $token = (string)($_POST['csrf_token'] ?? '');
+        if (!hash_equals($_SESSION['csrf_users'], $token)) {
+            $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
+        } elseif (!$canDeleteUsers) {
+            $error = 'Hanya IT Support dan Direksi yang dapat menghapus pengguna.';
+        } elseif ($id < 1 || $id === (int)$_SESSION['user_id']) {
+            $error = 'Akun sendiri atau ID pengguna tidak valid tidak dapat dihapus.';
+        } else {
+            try {
+                $assignedCheck = $pdo->prepare('SELECT COUNT(*) FROM accounts WHERE assigned_to = :id');
+                $assignedCheck->execute(['id' => $id]);
+                if ((int)$assignedCheck->fetchColumn() > 0) {
+                    $error = 'Pengguna masih memiliki account yang ditugaskan. Pindahkan penugasan account terlebih dahulu.';
+                } else {
+                    $deleteUser = $pdo->prepare('DELETE FROM users WHERE id = :id');
+                    $deleteUser->execute(['id' => $id]);
+                    $success = $deleteUser->rowCount() > 0 ? 'Pengguna berhasil dihapus.' : 'Pengguna tidak ditemukan atau sudah dihapus.';
+                }
+            } catch (PDOException $e) {
+                $error = 'Pengguna gagal dihapus. Periksa relasi data pengguna terlebih dahulu.';
+            }
+        }
+    } elseif ($action === 'update') {
         $id = (int)($_POST['user_id'] ?? 0);
         $edit = [];
         foreach (['full_name','birth_place','birth_date','phone','employee_id','position','email','username','role'] as $key) {
@@ -215,6 +241,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>.inline-user-delete{display:inline;margin:0}.inline-delete-form{display:inline;margin:0}</style>
 </head>
 <body>
 <div class="app-shell">
@@ -318,7 +345,12 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
  <td><span class="um-role"><?= h(ucwords((string)$u['role'])) ?></span></td><td><?= h($joinedLabel) ?></td><td class="um-last-active">—</td>
  <td class="um-action-cell"><div class="um-row-actions">
   <button type="button" class="um-icon-action js-edit-user" title="Edit" aria-label="Edit user" data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
-  <button type="button" class="um-icon-action delete" title="Hapus" aria-label="Hapus user" disabled>▤</button>
+  <?php if ($canDeleteUsers): ?>
+   <form method="post" class="inline-user-delete" onsubmit="return confirm('Hapus pengguna <?= h(addslashes((string)$u['full_name'])) ?>? Tindakan ini tidak dapat dibatalkan.');">
+    <input type="hidden" name="form_action" value="delete"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_users']) ?>">
+    <button type="submit" class="um-icon-action delete" title="Hapus" aria-label="Hapus user">▤</button>
+   </form>
+  <?php else: ?><button type="button" class="um-icon-action delete" title="Tidak memiliki izin hapus" aria-label="Tidak memiliki izin hapus" disabled>▤</button><?php endif; ?>
   <button type="button" class="um-text-detail js-detail-user" data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Detail</button>
  </div></td>
 </tr>

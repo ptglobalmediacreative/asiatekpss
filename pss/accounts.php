@@ -25,6 +25,7 @@ $normalizedRole = strtolower(trim(str_replace(['_', '-'], ' ', (string)$roleName
 $isSalesRole = ($normalizedRole === 'sales');
 $fullAccessRoles = ['it support', 'direksi', 'admin'];
 $canViewAllAccounts = in_array($normalizedRole, $fullAccessRoles, true);
+$canDeleteAccounts = in_array($normalizedRole, ['it support', 'direksi'], true);
 $canAssignSales = in_array($normalizedRole, ['it support', 'direksi', 'admin', 'leader', 'sales manager'], true);
 $currentUserLabel = (string)$fullName;
 $assignableUsers = [];
@@ -89,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($old as $key => $_) $old[$key] = trim((string)($_POST[$key] ?? ''));
     $token = (string)($_POST['csrf_token'] ?? '');
     $openModal = $action === 'update' ? 'edit' : 'create';
+    $isDeleteAction = ($action === 'delete');
     $postedAssignee = $canAssignSales ? (int)($_POST['assigned_to'] ?? $defaultAssigneeId) : $currentUserId;
     if (!$canAssignSales) $postedAssignee = $currentUserId;
     $old['assigned_to'] = (string)$postedAssignee;
@@ -96,8 +98,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!hash_equals($_SESSION['csrf_accounts'], $token)) {
         $error = 'Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.';
-    } elseif (!$canViewAllAccounts && !$isSalesRole) {
-        $error = 'Role Anda tidak memiliki akses ke Account Management.';
+    } elseif ($isDeleteAction) {
+        if (!$canDeleteAccounts) {
+            $error = 'Hanya IT Support dan Direksi yang dapat menghapus account.';
+        } elseif ($id < 1) {
+            $error = 'Data account yang akan dihapus tidak valid.';
+        } else {
+            try {
+                $fileStmt = $pdo->prepare('SELECT npwp_file FROM accounts WHERE id = :id LIMIT 1');
+                $fileStmt->execute(['id' => $id]);
+                $npwpFile = $fileStmt->fetchColumn();
+                $deleteStmt = $pdo->prepare('DELETE FROM accounts WHERE id = :id');
+                $deleteStmt->execute(['id' => $id]);
+                if ($deleteStmt->rowCount() > 0) {
+                    if ($npwpFile && basename((string)$npwpFile) === (string)$npwpFile) {
+                        $npwpPath = __DIR__ . '/uploads/npwp/' . $npwpFile;
+                        if (is_file($npwpPath)) @unlink($npwpPath);
+                    }
+                    $success = 'Data account berhasil dihapus.';
+                } else {
+                    $error = 'Data account tidak ditemukan atau sudah dihapus.';
+                }
+            } catch (Throwable $e) {
+                $error = 'Data account gagal dihapus. Periksa relasi database terlebih dahulu.';
+            }
+        }
+    } elseif (!$canViewAllAccounts && empty($allowedAssigneeIds)) {
+        $error = 'Role Anda belum memiliki hak akses ke Account Management.';
     } elseif (!$canViewAllAccounts && $action === 'update' && $id > 0) {
         if (empty($allowedAssigneeIds)) {
             $error = 'Role Anda tidak memiliki akses untuk mengubah account.';
@@ -111,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($error === '' && $canAssignSales && !in_array($postedAssignee, $allowedAssigneeIds, true)) {
         $error = 'Pilihan penanggung jawab account tidak valid untuk role Anda.';
     }
-    if ($error === '') {
+    if ($error === '' && !$isDeleteAction) {
         if (in_array('', array_intersect_key($old, array_flip(['company_name','business_type','customer_type','business_sector','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','full_address','pic_name','pic_phone','pic_email'])), true)) {
             $error = 'Mohon lengkapi semua kolom wajib.';
         } elseif (!in_array($old['business_type'], $businessTypes, true) || !in_array($old['customer_type'], $customerTypes, true) || !in_array($old['business_sector'], $sectors, true)) {
@@ -130,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Data account yang akan diperbarui tidak valid.';
         }
     }
-    if ($error === '') {
+    if ($error === '' && !$isDeleteAction) {
         $uploadName = null;
         try {
             if (isset($_FILES['npwp_file']) && $_FILES['npwp_file']['error'] !== UPLOAD_ERR_NO_FILE) {
@@ -213,7 +240,7 @@ foreach ($accounts as $account) {
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
     <link rel="stylesheet" href="css/account-management.css?v=3.0">
     <style>
-        .account-validation-warning{margin:0 0 16px;padding:12px 15px;border:1px solid #f2b8b5;border-left:4px solid #d94841;border-radius:9px;background:#fff4f3;color:#9f2924;font-size:13px;line-height:1.5}
+        .inline-delete-form{display:inline;margin:0}.delete-text-action{border:0;background:transparent;color:#c0392b;cursor:pointer;font:inherit;padding:4px 6px}.account-validation-warning{margin:0 0 16px;padding:12px 15px;border:1px solid #f2b8b5;border-left:4px solid #d94841;border-radius:9px;background:#fff4f3;color:#9f2924;font-size:13px;line-height:1.5}
         .account-validation-warning strong{display:block;margin-bottom:3px}
         .account-form :is(input,select,textarea).field-invalid{border-color:#d94841!important;box-shadow:0 0 0 3px rgba(217,72,65,.10)!important}
         /* Pastikan atribut hidden tetap menang atas CSS label/grid dari stylesheet utama. */
@@ -301,6 +328,14 @@ foreach ($accounts as $account) {
                                     <div class="um-row-actions">
                                         <button type="button" class="um-icon-action js-edit-account" title="Edit" aria-label="Edit account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
                                         <button type="button" class="um-text-detail js-detail-account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Detail</button>
+                                        <?php if ($canDeleteAccounts): ?>
+                                            <form method="post" class="inline-delete-form" onsubmit="return confirm('Hapus account <?= h(addslashes((string)$a['company_name'])) ?>? Data yang dihapus tidak dapat dikembalikan.');">
+                                                <input type="hidden" name="form_action" value="delete">
+                                                <input type="hidden" name="account_id" value="<?= (int)$a['id'] ?>">
+                                                <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
+                                                <button type="submit" class="um-text-detail delete-text-action">Hapus</button>
+                                            </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
