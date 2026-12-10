@@ -861,3 +861,11 @@ body.um-modal-open {
     min-width: 1020px;
   }
 }
+
+/* Sales assignment field */
+.um-form-grid select:disabled,
+.um-form-grid input[readonly] {
+  background: #f7f7f5;
+  color: #667085;
+  cursor: not-allowed;
+}
