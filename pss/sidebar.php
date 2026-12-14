@@ -101,4 +101,98 @@ if (!function_exists('aim_sidebar_active')) {
 
         <div class="version">AIM PSS <span>•</span> Version 2.0</div>
     </div>
+
 </aside>
+
+<?php
+// Judul halaman otomatis mengikuti file yang sedang dibuka.
+$aimPageTitles = [
+    'dashboard.php' => 'Dashboard',
+    'accounts.php' => 'Account Management',
+    'account-management.php' => 'Account Management',
+    'account_management.php' => 'Account Management',
+    'accountmanagement.php' => 'Account Management',
+    'users.php' => 'User Management',
+    'profile.php' => 'My Profile',
+    'sales-activity.php' => 'Sales Activity',
+    'sales_activity.php' => 'Sales Activity',
+    'sales-pipeline.php' => 'Sales Pipeline',
+    'sales_pipeline.php' => 'Sales Pipeline',
+    'quotation.php' => 'Quotation',
+    'transaction-request.php' => 'Transaction Request',
+    'transaction_request.php' => 'Transaction Request',
+    'sales-report.php' => 'Sales Report',
+    'sales_report.php' => 'Sales Report',
+];
+$aimPageTitle = $aimPageTitles[$currentPage] ?? 'AIM PSS';
+$aimTopbarName = (string)($fullName ?? $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'User');
+$aimTopbarRole = (string)($displayRole ?? ucwords(str_replace(['_', '-'], ' ', (string)($_SESSION['role'] ?? 'User'))));
+$aimTopbarPhoto = $profilePhoto ?? null;
+$aimTopbarInitials = $initials ?? '';
+if ($aimTopbarInitials === '') {
+    $aimParts = preg_split('/\s+/', trim($aimTopbarName));
+    $aimTopbarInitials = strtoupper(substr($aimParts[0] ?? 'U', 0, 1) . (count($aimParts) > 1 ? substr((string)end($aimParts), 0, 1) : ''));
+}
+if (!function_exists('aim_topbar_escape')) {
+    function aim_topbar_escape($value): string {
+        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    }
+}
+?>
+
+<div class="mobile-overlay" id="mobileOverlay" aria-hidden="true"></div>
+<div class="main-area">
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="menu-toggle" id="menuToggle" type="button" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+            <span class="topbar-section-title">AIM PSS <span>/</span> <?= aim_topbar_escape($aimPageTitle) ?></span>
+        </div>
+        <div class="topbar-right">
+            <button class="icon-button notification-button" type="button" aria-label="Notifikasi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                <i></i>
+            </button>
+            <span class="topbar-divider"></span>
+            <a class="profile profile-link" href="profile.php" title="Edit profil dan pengaturan akun">
+                <div class="avatar">
+                    <?php if ($aimTopbarPhoto): ?>
+                        <img src="<?= aim_topbar_escape($aimTopbarPhoto) ?>" alt="Foto profil">
+                    <?php else: ?>
+                        <?= aim_topbar_escape($aimTopbarInitials) ?>
+                    <?php endif; ?>
+                </div>
+                <div class="profile-info"><b><?= aim_topbar_escape($aimTopbarName) ?></b><span><?= aim_topbar_escape($aimTopbarRole) ?></span></div>
+                <span class="profile-chevron">⌄</span>
+            </a>
+        </div>
+    </header>
+<script>
+(function () {
+    const sidebar = document.getElementById('sidebar');
+    const menu = document.getElementById('menuToggle');
+    const closeButton = document.getElementById('sidebarClose');
+    const overlay = document.getElementById('mobileOverlay');
+
+    function openSidebar() {
+        if (!sidebar) return;
+        sidebar.classList.add('open');
+        if (overlay) overlay.classList.add('show');
+        if (menu) menu.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('sidebar-open');
+    }
+    function closeSidebar() {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        if (overlay) overlay.classList.remove('show');
+        if (menu) menu.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('sidebar-open');
+    }
+    if (menu) menu.addEventListener('click', openSidebar);
+    if (closeButton) closeButton.addEventListener('click', closeSidebar);
+    if (overlay) overlay.addEventListener('click', closeSidebar);
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeSidebar();
+    });
+})();
+</script>
+

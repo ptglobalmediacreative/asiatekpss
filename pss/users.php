@@ -236,7 +236,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <title>User Management | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
-    <link rel="stylesheet" href="css/sidebar.css?v=2.0">
+    <link rel="stylesheet" href="css/sidebar.css?v=3.0"">
     <link rel="stylesheet" href="css/users.css?v=8.2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -246,32 +246,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 <body>
 <div class="app-shell">
     <?php include __DIR__ . '/sidebar.php'; ?>
-    <div class="main-area">
-        <header class="topbar">
-            <div class="topbar-left">
-                <button class="menu-toggle" id="menuToggle" type="button" aria-label="Buka menu">☰</button>
-                <span class="topbar-section-title">AIM PSS <span>/</span> User Management</span>
-            </div>
-            <div class="topbar-right">
-                <button class="icon-button notification-button" type="button" aria-label="Notifikasi">
-                    <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-                    <i></i>
-                </button>
-                <span class="topbar-divider"></span>
-                <a class="profile profile-link" href="profile.php" title="Edit profil dan pengaturan akun">
-                    <div class="avatar">
-                        <?php if ($profilePhoto): ?>
-                            <img src="<?= h($profilePhoto) ?>" alt="Foto profil">
-                        <?php else: ?>
-                            <?= h($initials) ?>
-                        <?php endif; ?>
-                    </div>
-                    <div class="profile-info"><b><?= h($fullName) ?></b><span><?= h($displayRole) ?></span></div>
-                    <span class="profile-chevron">⌄</span>
-                </a>
-            </div>
-        </header>
-        <main class="content user-management-content">
+<main class="content user-management-content">
 
             <div class="um-heading">
                 <div>
@@ -412,13 +387,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
 
 <script>
 (function () {
-    const sidebar=document.getElementById('sidebar');
-    const menu=document.getElementById('menuToggle');
-    const closeSide=document.getElementById('sidebarClose');
-    if(menu&&sidebar) menu.addEventListener('click',()=>sidebar.classList.add('open'));
-    if(closeSide&&sidebar) closeSide.addEventListener('click',()=>sidebar.classList.remove('open'));
-
-    const modals = ['createModal','detailModal','editModal'].map(id=>document.getElementById(id)).filter(Boolean);
+const modals = ['createModal','detailModal','editModal'].map(id=>document.getElementById(id)).filter(Boolean);
     function openModal(modal){ if(!modal)return; modal.hidden=false; document.body.classList.add('um-modal-open'); }
     function closeModal(modal){ if(!modal)return; modal.hidden=true; if(!modals.some(m=>!m.hidden))document.body.classList.remove('um-modal-open'); }
     document.getElementById('openCreateModal')?.addEventListener('click',()=>openModal(document.getElementById('createModal')));
