@@ -9,6 +9,102 @@
  * memuat css/dashboard.css dan memiliki autentikasi session.
  */
 
+// Profile dropdown/modal: seluruh proses dijalankan langsung dari shared sidebar.
+if (!isset($pdo)) {
+    require_once __DIR__ . '/config/config.php';
+}
+if (empty($_SESSION['csrf_profile'])) {
+    $_SESSION['csrf_profile'] = bin2hex(random_bytes(32));
+}
+$aimProfileMessage = '';
+$aimProfileError = '';
+$aimProfileId = (int)($_SESSION['user_id'] ?? 0);
+$aimProfileUser = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])) {
+    $token = (string)($_POST['csrf_token'] ?? '');
+    if ($aimProfileId < 1 || !hash_equals($_SESSION['csrf_profile'], $token)) {
+        $aimProfileError = 'Sesi tidak valid. Silakan muat ulang halaman dan coba kembali.';
+    } else {
+        $profileAction = (string)$_POST['aim_profile_action'];
+        try {
+            if ($profileAction === 'change_password') {
+                $q = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
+                $q->execute(['id' => $aimProfileId]);
+                $hash = (string)$q->fetchColumn();
+                $current = (string)($_POST['current_password'] ?? '');
+                $new = (string)($_POST['new_password'] ?? '');
+                $confirm = (string)($_POST['confirm_password'] ?? '');
+                if (!$hash || !password_verify($current, $hash)) {
+                    $aimProfileError = 'Password saat ini tidak sesuai.';
+                } elseif (strlen($new) < 10) {
+                    $aimProfileError = 'Password baru minimal 10 karakter.';
+                } elseif ($new !== $confirm) {
+                    $aimProfileError = 'Konfirmasi password baru tidak sama.';
+                } elseif ($new === $current) {
+                    $aimProfileError = 'Password baru harus berbeda dari password saat ini.';
+                } else {
+                    $q = $pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+                    $q->execute(['hash' => password_hash($new, PASSWORD_DEFAULT), 'id' => $aimProfileId]);
+                    $aimProfileMessage = 'Password berhasil diperbarui.';
+                }
+            } elseif ($profileAction === 'upload_photo') {
+                if (empty($_FILES['profile_photo']) || $_FILES['profile_photo']['error'] !== UPLOAD_ERR_OK) {
+                    $aimProfileError = 'Pilih foto terlebih dahulu dan pastikan proses upload berhasil.';
+                } elseif ((int)$_FILES['profile_photo']['size'] > 2 * 1024 * 1024) {
+                    $aimProfileError = 'Ukuran foto maksimal 2 MB.';
+                } else {
+                    $tmp = $_FILES['profile_photo']['tmp_name'];
+                    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+                    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+                    if (!isset($allowed[$mime]) || @getimagesize($tmp) === false) {
+                        $aimProfileError = 'Format foto harus JPG, PNG, atau WEBP.';
+                    } else {
+                        $dir = __DIR__ . '/uploads/profiles';
+                        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+                            $aimProfileError = 'Folder foto tidak dapat dibuat. Periksa izin folder hosting.';
+                        } else {
+                            $q = $pdo->prepare('SELECT profile_photo FROM users WHERE id = :id LIMIT 1');
+                            $q->execute(['id' => $aimProfileId]);
+                            $oldPhoto = (string)$q->fetchColumn();
+                            $filename = 'user_' . $aimProfileId . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
+                            if (move_uploaded_file($tmp, $dir . '/' . $filename)) {
+                                $photoPath = 'uploads/profiles/' . $filename;
+                                $q = $pdo->prepare('UPDATE users SET profile_photo = :photo WHERE id = :id');
+                                $q->execute(['photo' => $photoPath, 'id' => $aimProfileId]);
+                                if ($oldPhoto !== '' && strpos($oldPhoto, 'uploads/profiles/') === 0) {
+                                    $oldFile = __DIR__ . '/' . $oldPhoto;
+                                    if (is_file($oldFile) && realpath(dirname($oldFile)) === realpath($dir)) @unlink($oldFile);
+                                }
+                                $aimProfileMessage = 'Foto profil berhasil diperbarui.';
+                            } else {
+                                $aimProfileError = 'Foto gagal disimpan. Silakan coba kembali.';
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            $aimProfileError = 'Permintaan profil gagal diproses. Periksa struktur database dan izin folder upload.';
+        }
+    }
+}
+
+try {
+    $q = $pdo->prepare('SELECT id, full_name, username, birth_place, birth_date, phone, employee_id, position, email, role, profile_photo, created_at FROM users WHERE id = :id LIMIT 1');
+    $q->execute(['id' => $aimProfileId]);
+    $aimProfileUser = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+} catch (Throwable $e) {
+    $aimProfileUser = [];
+}
+if ($aimProfileUser) {
+    $aimTopbarName = (string)($aimProfileUser['full_name'] ?: $aimProfileUser['username']);
+    $aimTopbarRole = ucwords(str_replace(['_', '-'], ' ', (string)$aimProfileUser['role']));
+    $aimTopbarPhoto = $aimProfileUser['profile_photo'] ?: null;
+    $aimNameParts = preg_split('/\s+/', trim($aimTopbarName));
+    $aimTopbarInitials = strtoupper(substr($aimNameParts[0] ?? 'U', 0, 1) . (count($aimNameParts) > 1 ? substr((string)end($aimNameParts), 0, 1) : ''));
+}
+
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
 $currentRole = strtolower(trim((string) ($_SESSION['role'] ?? '')));
 $currentRole = preg_replace('/[\s_-]+/', '', $currentRole);
@@ -113,7 +209,6 @@ $aimPageTitles = [
     'account_management.php' => 'Account Management',
     'accountmanagement.php' => 'Account Management',
     'users.php' => 'User Management',
-    'profile.php' => 'My Profile',
     'sales-activity.php' => 'Sales Activity',
     'sales_activity.php' => 'Sales Activity',
     'sales-pipeline.php' => 'Sales Pipeline',
@@ -153,7 +248,7 @@ if (!function_exists('aim_topbar_escape')) {
                 <i></i>
             </button>
             <span class="topbar-divider"></span>
-            <a class="profile profile-link" href="profile.php" title="Edit profil dan pengaturan akun">
+            <button class="profile profile-link" id="aimProfileOpen" type="button" title="Lihat detail profil dan pengaturan akun">
                 <div class="avatar">
                     <?php if ($aimTopbarPhoto): ?>
                         <img src="<?= aim_topbar_escape($aimTopbarPhoto) ?>" alt="Foto profil">
@@ -163,9 +258,64 @@ if (!function_exists('aim_topbar_escape')) {
                 </div>
                 <div class="profile-info"><b><?= aim_topbar_escape($aimTopbarName) ?></b><span><?= aim_topbar_escape($aimTopbarRole) ?></span></div>
                 <span class="profile-chevron">⌄</span>
-            </a>
+            </button>
         </div>
     </header>
+
+    <div class="aim-profile-backdrop" id="aimProfileModal" hidden>
+      <section class="aim-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="aimProfileTitle">
+        <div class="aim-profile-heading">
+          <div><span>ACCOUNT SETTINGS</span><h2 id="aimProfileTitle">Profile Saya</h2><p>Detail akun dan pengaturan keamanan Anda.</p></div>
+          <button type="button" class="aim-profile-close" id="aimProfileClose" aria-label="Tutup">&times;</button>
+        </div>
+        <?php if ($aimProfileMessage): ?><div class="aim-profile-alert success"><?= aim_topbar_escape($aimProfileMessage) ?></div><?php endif; ?>
+        <?php if ($aimProfileError): ?><div class="aim-profile-alert error"><?= aim_topbar_escape($aimProfileError) ?></div><?php endif; ?>
+        <?php if ($aimProfileUser): ?>
+        <div class="aim-profile-summary">
+          <div class="aim-profile-large-avatar">
+            <?php if (!empty($aimProfileUser['profile_photo'])): ?><img src="<?= aim_topbar_escape($aimProfileUser['profile_photo']) ?>?v=<?= (int)@filemtime(__DIR__ . '/' . $aimProfileUser['profile_photo']) ?>" alt="Foto profil">
+            <?php else: ?><?= aim_topbar_escape($aimTopbarInitials) ?><?php endif; ?>
+          </div>
+          <div><strong><?= aim_topbar_escape($aimProfileUser['full_name'] ?: $aimProfileUser['username']) ?></strong><span>@<?= aim_topbar_escape($aimProfileUser['username']) ?> · <?= aim_topbar_escape(ucwords(str_replace(['_', '-'], ' ', (string)$aimProfileUser['role']))) ?></span></div>
+        </div>
+        <div class="aim-profile-section-title">Detail Profile</div>
+        <div class="aim-profile-details">
+          <?php
+          $profileDetails = [
+            'Nama Lengkap' => $aimProfileUser['full_name'] ?? '',
+            'Username' => $aimProfileUser['username'] ?? '',
+            'Email' => $aimProfileUser['email'] ?? '',
+            'Nomor Handphone' => $aimProfileUser['phone'] ?? '',
+            'Nomor Identitas Karyawan' => $aimProfileUser['employee_id'] ?? '',
+            'Jabatan' => $aimProfileUser['position'] ?? '',
+            'Tempat, Tanggal Lahir' => trim((string)($aimProfileUser['birth_place'] ?? '') . (!empty($aimProfileUser['birth_date']) ? ', ' . date('d-m-Y', strtotime($aimProfileUser['birth_date'])) : '')),
+            'Role Sistem' => ucwords(str_replace(['_', '-'], ' ', (string)($aimProfileUser['role'] ?? ''))),
+          ];
+          foreach ($profileDetails as $label => $value): ?>
+            <div><small><?= aim_topbar_escape($label) ?></small><strong><?= aim_topbar_escape($value !== '' ? $value : '-') ?></strong></div>
+          <?php endforeach; ?>
+        </div>
+        <div class="aim-profile-forms">
+          <form method="post" enctype="multipart/form-data" class="aim-profile-form">
+            <h3>Foto Profile</h3><p>Ganti foto yang tampil di topbar. JPG, PNG, WEBP · Maksimal 2 MB.</p>
+            <input type="hidden" name="csrf_token" value="<?= aim_topbar_escape($_SESSION['csrf_profile']) ?>">
+            <input type="hidden" name="aim_profile_action" value="upload_photo">
+            <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp" required>
+            <button type="submit">Upload Foto</button>
+          </form>
+          <form method="post" class="aim-profile-form" autocomplete="off">
+            <h3>Change Password</h3><p>Masukkan password saat ini untuk mengubah password akun.</p>
+            <input type="hidden" name="csrf_token" value="<?= aim_topbar_escape($_SESSION['csrf_profile']) ?>">
+            <input type="hidden" name="aim_profile_action" value="change_password">
+            <label>Password Saat Ini<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <label>Password Baru<input type="password" name="new_password" minlength="10" maxlength="72" autocomplete="new-password" required><small>Minimal 10 karakter.</small></label>
+            <label>Konfirmasi Password Baru<input type="password" name="confirm_password" minlength="10" maxlength="72" autocomplete="new-password" required></label>
+            <button type="submit">Simpan Password</button>
+          </form>
+        </div>
+        <?php else: ?><p>Data profil belum dapat dimuat.</p><?php endif; ?>
+      </section>
+    </div>
 <script>
 (function () {
     const sidebar = document.getElementById('sidebar');
@@ -191,8 +341,17 @@ if (!function_exists('aim_topbar_escape')) {
     if (closeButton) closeButton.addEventListener('click', closeSidebar);
     if (overlay) overlay.addEventListener('click', closeSidebar);
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') closeSidebar();
+        if (event.key === 'Escape') { closeSidebar(); closeProfile(); }
     });
+    const profileModal = document.getElementById('aimProfileModal');
+    const profileOpen = document.getElementById('aimProfileOpen');
+    const profileClose = document.getElementById('aimProfileClose');
+    function openProfile() { if (profileModal) { profileModal.hidden = false; document.body.classList.add('aim-profile-open'); } }
+    function closeProfile() { if (profileModal) { profileModal.hidden = true; document.body.classList.remove('aim-profile-open'); } }
+    if (profileOpen) profileOpen.addEventListener('click', openProfile);
+    if (profileClose) profileClose.addEventListener('click', closeProfile);
+    if (profileModal) profileModal.addEventListener('click', function(e) { if (e.target === profileModal) closeProfile(); });
+    if (profileModal && <?= json_encode((bool)($aimProfileMessage || $aimProfileError)) ?>) openProfile();
 })();
 </script>
 

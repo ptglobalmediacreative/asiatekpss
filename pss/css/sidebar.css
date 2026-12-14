@@ -440,3 +440,237 @@
     padding: 3px;
   }
 }
+
+/* INLINE PROFILE MODAL — no separate profile.php page */
+.profile-link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.aim-profile-backdrop[hidden] {
+  display: none !important;
+}
+.aim-profile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(18, 20, 22, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  overflow-y: auto;
+}
+.aim-profile-dialog {
+  width: min(850px, 100%);
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 25px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25);
+  color: #292d32;
+}
+.aim-profile-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #eceef1;
+}
+.aim-profile-heading span {
+  color: #b18a3c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+.aim-profile-heading h2 {
+  margin: 5px 0;
+  font-size: 23px;
+  color: #24272a;
+}
+.aim-profile-heading p,
+.aim-profile-form p {
+  margin: 0;
+  color: #7a8087;
+  font-size: 12px;
+}
+.aim-profile-close {
+  border: 0;
+  background: #f3f4f5;
+  color: #555;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 24px;
+  cursor: pointer;
+}
+.aim-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0;
+}
+.aim-profile-large-avatar {
+  width: 66px;
+  height: 66px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f2e8d1;
+  color: #806020;
+  font-weight: 800;
+  font-size: 20px;
+}
+.aim-profile-large-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.aim-profile-summary strong,
+.aim-profile-summary span {
+  display: block;
+}
+.aim-profile-summary strong {
+  font-size: 17px;
+}
+.aim-profile-summary span {
+  margin-top: 4px;
+  color: #81868c;
+  font-size: 11px;
+}
+.aim-profile-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin: 4px 0 10px;
+}
+.aim-profile-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.aim-profile-details > div {
+  padding: 11px 12px;
+  background: #f8f9fa;
+  border: 1px solid #edf0f2;
+  border-radius: 9px;
+  min-width: 0;
+}
+.aim-profile-details small,
+.aim-profile-details strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.aim-profile-details small {
+  color: #858b91;
+  font-size: 10px;
+  margin-bottom: 5px;
+}
+.aim-profile-details strong {
+  color: #33383d;
+  font-size: 12px;
+}
+.aim-profile-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.aim-profile-form {
+  border: 1px solid #e9ecef;
+  border-radius: 11px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.aim-profile-form h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.aim-profile-form p {
+  line-height: 1.5;
+  min-height: 32px;
+}
+.aim-profile-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #555c63;
+  font-size: 11px;
+  font-weight: 600;
+}
+.aim-profile-form input:not([type="file"]) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe3e7;
+  border-radius: 7px;
+  padding: 10px;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.aim-profile-form input:focus {
+  border-color: #c29a48;
+  box-shadow: 0 0 0 3px rgba(194, 154, 72, 0.12);
+}
+.aim-profile-form input[type="file"] {
+  width: 100%;
+  font-size: 11px;
+}
+.aim-profile-form button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 13px;
+  background: linear-gradient(105deg, #d8b45f, #b88b38);
+  color: #28251e;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.aim-profile-form small {
+  color: #92979d;
+  font-size: 10px;
+  font-weight: 400;
+}
+.aim-profile-alert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+.aim-profile-alert.success {
+  background: #edf8f0;
+  color: #277341;
+}
+.aim-profile-alert.error {
+  background: #fff0ef;
+  color: #b13c35;
+}
+body.aim-profile-open {
+  overflow: hidden;
+}
+@media (max-width: 650px) {
+  .aim-profile-backdrop {
+    padding: 10px;
+    align-items: flex-start;
+  }
+  .aim-profile-dialog {
+    max-height: calc(100vh - 20px);
+    padding: 17px;
+  }
+  .aim-profile-details,
+  .aim-profile-forms {
+    grid-template-columns: 1fr;
+  }
+  .aim-profile-form p {
+    min-height: 0;
+  }
+}
