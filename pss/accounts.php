@@ -256,21 +256,8 @@ krsort($availableMonths);
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
     <link rel="stylesheet" href="css/sidebar.css?v=2.0">
-    <link rel="stylesheet" href="css/account-management.css?v=3.0">
-    <style>
-        .inline-delete-form{display:inline;margin:0}.delete-text-action{border:0;background:transparent;color:#c0392b;cursor:pointer;font:inherit;padding:4px 6px}.account-validation-warning{margin:0 0 16px;padding:12px 15px;border:1px solid #f2b8b5;border-left:4px solid #d94841;border-radius:9px;background:#fff4f3;color:#9f2924;font-size:13px;line-height:1.5}
-        .account-validation-warning strong{display:block;margin-bottom:3px}
-        .account-form :is(input,select,textarea).field-invalid{border-color:#d94841!important;box-shadow:0 0 0 3px rgba(217,72,65,.10)!important}
-        /* Pastikan atribut hidden tetap menang atas CSS label/grid dari stylesheet utama. */
-        #createReferenceNameWrap[hidden],#editReferenceNameWrap[hidden]{display:none!important}
-        .month-filter-compact{position:relative;display:flex;align-items:center;min-width:0;width:174px;height:40px;border:1px solid #e3e6eb;border-radius:8px;background:#fff;padding:0 9px 0 31px;box-sizing:border-box}
-        .month-filter-icon{position:absolute;left:10px;color:#8a929e;font-size:15px;pointer-events:none}
-        .month-filter-compact .month-filter-input{width:100%;min-width:0;height:36px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent;padding:0 20px 0 0;font:inherit;color:#4b5563}
-        .month-filter-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#f1f2f4;color:#727b87;font-size:17px;line-height:1;cursor:pointer;padding:0}
-        .month-filter-clear:hover{background:#eee3c7;color:#72520b}
-        @media(max-width:700px){.month-filter-compact{width:100%;max-width:174px}}
-    </style>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="css/account-management.css?v=4.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -321,10 +308,22 @@ krsort($availableMonths);
                             <option value="">Semua Sektor</option>
                             <?php foreach ($availableSectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
-                        <div class="month-filter-compact">
-                            <span class="month-filter-icon" aria-hidden="true">▦</span>
-                            <input type="month" id="monthFilter" class="um-filter month-filter-input" aria-label="Filter bulan input" title="Pilih bulan input">
-                            <button type="button" id="clearMonthFilter" class="month-filter-clear" aria-label="Hapus filter bulan" title="Tampilkan semua bulan">×</button>
+                        <div class="month-filter-compact" id="monthFilterWrap">
+                            <input type="hidden" id="monthFilter" value="">
+                            <button type="button" class="month-filter-trigger" id="monthFilterToggle" aria-expanded="false" aria-controls="monthFilterPanel">
+                                <span class="month-calendar-icon" aria-hidden="true">▦</span>
+                                <span class="month-filter-label" id="monthFilterLabel">Semua Bulan</span>
+                                <span class="month-filter-chevron" aria-hidden="true">⌄</span>
+                            </button>
+                            <div class="month-filter-panel" id="monthFilterPanel" hidden>
+                                <div class="month-filter-panel-head"><strong>Filter Tanggal Input</strong><button type="button" id="clearMonthFilter" class="month-filter-clear">Reset</button></div>
+                                <div class="month-filter-options">
+                                    <button type="button" class="month-filter-option all-months active" data-month="" data-label="Semua Bulan">Semua Bulan</button>
+                                    <?php foreach ($availableMonths as $monthValue => $monthText): ?>
+                                        <button type="button" class="month-filter-option" data-month="<?= h($monthValue) ?>" data-label="<?= h($monthText) ?>"><?= h($monthText) ?></button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="um-toolbar-right">
@@ -544,7 +543,29 @@ krsort($availableMonths);
     const customer = document.getElementById('customerFilter');
     const sector = document.getElementById('sectorFilter');
     const month = document.getElementById('monthFilter');
-    document.getElementById('clearMonthFilter')?.addEventListener('click', () => { month.value = ''; page = 1; render(); });
+    const monthWrap = document.getElementById('monthFilterWrap');
+    const monthToggle = document.getElementById('monthFilterToggle');
+    const monthPanel = document.getElementById('monthFilterPanel');
+    const monthLabel = document.getElementById('monthFilterLabel');
+    const monthOptions = Array.from(document.querySelectorAll('.month-filter-option'));
+    const closeMonthPanel = () => { monthPanel.hidden = true; monthWrap.classList.remove('is-open'); monthToggle.setAttribute('aria-expanded', 'false'); };
+    const setMonthFilter = (value, label) => {
+        month.value = value;
+        monthLabel.textContent = label || 'Semua Bulan';
+        monthOptions.forEach(option => option.classList.toggle('active', option.dataset.month === value));
+        closeMonthPanel();
+        page = 1; render();
+    };
+    monthToggle?.addEventListener('click', () => {
+        const willOpen = monthPanel.hidden;
+        monthPanel.hidden = !willOpen;
+        monthWrap.classList.toggle('is-open', willOpen);
+        monthToggle.setAttribute('aria-expanded', String(willOpen));
+    });
+    monthOptions.forEach(option => option.addEventListener('click', () => setMonthFilter(option.dataset.month || '', option.dataset.label || 'Semua Bulan')));
+    document.getElementById('clearMonthFilter')?.addEventListener('click', () => setMonthFilter('', 'Semua Bulan'));
+    document.addEventListener('click', event => { if (monthWrap && !monthWrap.contains(event.target)) closeMonthPanel(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMonthPanel(); });
     const pageSize = document.getElementById('rowsPerPage');
     const pagination = document.getElementById('accountPagination');
     const rowCount = document.getElementById('rowCount');
