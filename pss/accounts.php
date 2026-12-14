@@ -7,6 +7,63 @@ require_once __DIR__ . '/config/config.php';
 
 function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 
+/** Normalisasi nama perusahaan agar perbedaan kapital, tanda baca, dan urutan kata tidak mengelabui pemeriksaan. */
+function companyNameTokens(string $name): array {
+    $name = function_exists('mb_strtolower') ? mb_strtolower(trim($name), 'UTF-8') : strtolower(trim($name));
+    $name = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name) ?? $name;
+    $tokens = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $legalForms = ['pt', 'persero', 'perseroan', 'terbatas', 'cv', 'ud', 'tbk', 'inc', 'ltd'];
+    $tokens = array_values(array_filter($tokens, static fn($token) => !in_array($token, $legalForms, true)));
+    sort($tokens, SORT_STRING);
+    return $tokens;
+}
+
+/**
+ * Mencari nama yang sama atau sangat mirip.
+ * Setiap kata hanya boleh dipasangkan satu kali; typo kecil seperti Putra/Putera tetap terdeteksi.
+ */
+function findSimilarCompany(PDO $pdo, string $companyName, int $excludeId = 0): ?string {
+    $inputTokens = companyNameTokens($companyName);
+    if (count($inputTokens) < 2) return null;
+
+    $stmt = $pdo->prepare('SELECT id, company_name FROM accounts WHERE id <> :exclude_id');
+    $stmt->execute(['exclude_id' => $excludeId]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($rows as $row) {
+        $existingName = trim((string)($row['company_name'] ?? ''));
+        $existingTokens = companyNameTokens($existingName);
+        if (count($existingTokens) < 2) continue;
+
+        $matched = 0;
+        $used = [];
+        foreach ($inputTokens as $inputToken) {
+            $bestIndex = -1;
+            $bestScore = 0.0;
+            foreach ($existingTokens as $index => $existingToken) {
+                if (isset($used[$index])) continue;
+                similar_text($inputToken, $existingToken, $percent);
+                $score = ($inputToken === $existingToken) ? 100.0 : $percent;
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $bestIndex = $index;
+                }
+            }
+            // Ambang 78% menangkap variasi ejaan pendek seperti Putra dan Putera.
+            if ($bestIndex >= 0 && $bestScore >= 78.0) {
+                $used[$bestIndex] = true;
+                $matched++;
+            }
+        }
+
+        $coverage = $matched / max(count($inputTokens), count($existingTokens));
+        if ($matched >= 2 && $coverage >= 0.75) {
+            return $existingName;
+        }
+    }
+    return null;
+}
+
 /**
  * Susun ulang Customer ID berdasarkan urutan primary key yang tetap.
  * Primary key accounts.id tidak diubah agar relasi ke tabel lain tetap aman.
@@ -196,6 +253,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Data account yang akan diperbarui tidak valid.';
         }
     }
+    if ($error === '' && !$isDeleteAction) {
+        try {
+            $duplicateCompany = findSimilarCompany($pdo, $old['company_name'], $action === 'update' ? $id : 0);
+            if ($duplicateCompany !== null) {
+                $error = 'Nama Perusahaan sudah ada yang terdaftar atau terindikasi sama dengan: ' . $duplicateCompany . '. Periksa kembali nama perusahaan sebelum menyimpan.';
+            }
+        } catch (Throwable $e) {
+            $error = 'Nama Perusahaan belum dapat divalidasi. Silakan coba kembali.';
+        }
+    }
+
     if ($error === '' && !$isDeleteAction) {
         $uploadName = null;
         try {
