@@ -310,8 +310,7 @@ krsort($availableMonths);
                         </select>
                         <div class="month-filter-compact" id="monthFilterWrap">
                             <span class="month-calendar-icon" aria-hidden="true">▦</span>
-                            <label class="month-filter-label" for="monthFilter">Bulan Input</label>
-                            <input type="month" id="monthFilter" class="month-filter-input" aria-label="Filter berdasarkan bulan tanggal input" title="Pilih bulan tanggal input">
+                            <input type="month" id="monthFilter" class="month-filter-input" aria-label="Pilih Bulan" title="Pilih Bulan">
                             <button type="button" id="clearMonthFilter" class="month-filter-clear" aria-label="Hapus filter bulan" title="Tampilkan semua bulan">×</button>
                         </div>
                     </div>

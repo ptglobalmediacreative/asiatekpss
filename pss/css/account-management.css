@@ -910,7 +910,9 @@ body.um-modal-open {
 .month-filter-compact {
   position: relative;
   height: 36px;
-  min-width: 172px;
+  width: 142px;
+  min-width: 142px;
+  flex: 0 0 142px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -927,43 +929,59 @@ body.um-modal-open {
   border-color: #c5a04a;
   box-shadow: 0 0 0 3px rgba(197, 160, 74, 0.11);
 }
-.month-filter-calendar-icon {
-  color: #a17a22;
-  font-size: 14px;
-  line-height: 1;
-  flex: 0 0 auto;
-}
 .month-calendar-icon {
   color: #a17a22;
   font-size: 14px;
   line-height: 1;
   flex: 0 0 auto;
+  pointer-events: none;
 }
-.month-filter-label {
+.month-filter-compact::after {
+  content: "Pilih Bulan";
+  position: absolute;
+  left: 33px;
+  top: 50%;
+  transform: translateY(-50%);
   color: #667085;
-  font-size: 10px;
-  font-weight: 600;
+  font:
+    600 10px Inter,
+    sans-serif;
+  pointer-events: none;
   white-space: nowrap;
 }
 .month-filter-input {
-  width: 104px;
+  position: relative;
+  z-index: 1;
+  width: 100%;
   min-width: 0;
   height: 30px;
   padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
-  color: #344054;
+  color: transparent;
   font:
     600 10px Inter,
     sans-serif;
   cursor: pointer;
 }
+.month-filter-input::-webkit-datetime-edit {
+  color: transparent;
+}
 .month-filter-input::-webkit-calendar-picker-indicator {
+  position: relative;
+  z-index: 2;
   margin: 0;
   padding: 2px;
   cursor: pointer;
   opacity: 0.7;
+}
+.month-filter-compact.has-value::after {
+  display: none;
+}
+.month-filter-compact.has-value .month-filter-input,
+.month-filter-compact.has-value .month-filter-input::-webkit-datetime-edit {
+  color: #344054;
 }
 .month-filter-clear {
   display: none;
@@ -992,6 +1010,7 @@ body.um-modal-open {
   .month-filter-compact {
     width: 100%;
     min-width: 0;
+    flex: 1 1 100%;
   }
   .month-filter-input {
     flex: 1;
@@ -1012,8 +1031,8 @@ body.um-modal-open {
   padding-bottom: 16px;
 }
 .um-toolbar-left {
-  flex: 1 1 680px;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: 8px;
 }
 .um-toolbar-right {
@@ -1128,5 +1147,27 @@ body.um-modal-open {
   }
   .um-search {
     grid-column: auto;
+  }
+}
+
+/* Keep the month picker on the same toolbar row, immediately after sector filter. */
+@media (min-width: 1101px) {
+  .um-search {
+    flex: 1 1 220px;
+    min-width: 175px;
+    width: auto;
+  }
+  #customerFilter {
+    flex: 0 1 150px;
+    min-width: 125px;
+  }
+  #sectorFilter {
+    flex: 0 1 140px;
+    min-width: 115px;
+  }
+}
+@media (max-width: 1100px) {
+  .um-toolbar-left {
+    flex-wrap: wrap;
   }
 }
