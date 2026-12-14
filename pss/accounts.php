@@ -6,6 +6,33 @@ if (empty($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/config/config.php';
 
 function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+
+/**
+ * Susun ulang Customer ID berdasarkan urutan primary key yang tetap.
+ * Primary key accounts.id tidak diubah agar relasi ke tabel lain tetap aman.
+ * Nilai sementara dipakai agar unique index customer_id tidak bentrok saat renumber.
+ */
+function resequenceCustomerIds(PDO $pdo): void {
+    $rows = $pdo->query('SELECT id FROM accounts ORDER BY id ASC FOR UPDATE')->fetchAll(PDO::FETCH_COLUMN);
+    $pdo->exec("UPDATE accounts SET customer_id = CONCAT('__AIM_TMP__', id)");
+    $update = $pdo->prepare('UPDATE accounts SET customer_id = :customer_id WHERE id = :id');
+    foreach ($rows as $index => $accountId) {
+        $customerCode = 'CUS/AIM - ' . str_pad((string)($index + 1), 6, '0', STR_PAD_LEFT);
+        $update->execute(['customer_id' => $customerCode, 'id' => (int)$accountId]);
+    }
+}
+
+function acquireCustomerIdLock(PDO $pdo): void {
+    $stmt = $pdo->query("SELECT GET_LOCK('aim_accounts_customer_id_sequence', 15)");
+    if ((int)$stmt->fetchColumn() !== 1) {
+        throw new RuntimeException('Sistem sedang memproses Customer ID. Silakan coba kembali.');
+    }
+}
+
+function releaseCustomerIdLock(PDO $pdo): void {
+    try { $pdo->query("SELECT RELEASE_LOCK('aim_accounts_customer_id_sequence')"); } catch (Throwable $e) {}
+}
+
 $fullName = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'User';
 $roleName = $_SESSION['role'] ?? 'User';
 $profilePhoto = null;
@@ -106,23 +133,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($id < 1) {
             $error = 'Data account yang akan dihapus tidak valid.';
         } else {
+            $lockAcquired = false;
             try {
-                $fileStmt = $pdo->prepare('SELECT npwp_file FROM accounts WHERE id = :id LIMIT 1');
+                acquireCustomerIdLock($pdo);
+                $lockAcquired = true;
+                $pdo->beginTransaction();
+                $fileStmt = $pdo->prepare('SELECT npwp_file FROM accounts WHERE id = :id LIMIT 1 FOR UPDATE');
                 $fileStmt->execute(['id' => $id]);
                 $npwpFile = $fileStmt->fetchColumn();
                 $deleteStmt = $pdo->prepare('DELETE FROM accounts WHERE id = :id');
                 $deleteStmt->execute(['id' => $id]);
                 if ($deleteStmt->rowCount() > 0) {
+                    resequenceCustomerIds($pdo);
+                    $pdo->commit();
                     if ($npwpFile && basename((string)$npwpFile) === (string)$npwpFile) {
                         $npwpPath = __DIR__ . '/uploads/npwp/' . $npwpFile;
                         if (is_file($npwpPath)) @unlink($npwpPath);
                     }
-                    $success = 'Data account berhasil dihapus.';
+                    $success = 'Data account berhasil dihapus dan Customer ID sudah dirapikan kembali.';
                 } else {
+                    $pdo->rollBack();
                     $error = 'Data account tidak ditemukan atau sudah dihapus.';
                 }
             } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
                 $error = 'Data account gagal dihapus. Periksa relasi database terlebih dahulu.';
+            } finally {
+                if ($lockAcquired) releaseCustomerIdLock($pdo);
             }
         }
     } elseif (!$canViewAllAccounts && empty($allowedAssigneeIds)) {
@@ -182,19 +219,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare($sql)->execute($params);
                 $success = 'Data account berhasil diperbarui.';
             } else {
-                $params['npwp_file'] = $uploadName;
-                $params['created_by'] = $currentUserId; $params['assigned_to'] = $postedAssignee;
-                $params['created_at'] = date('Y-m-d H:i:s'); // Waktu input pertama dalam WIB.
-                $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,lead_source,reference_name,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by,assigned_to,created_at) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:lead_source,:reference_name,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by,:assigned_to,:created_at)';
-                $pdo->prepare($sql)->execute($params);
-
-                // Customer ID memakai ID auto-increment agar urut dan aman dari benturan nomor.
-                $newAccountId = (int)$pdo->lastInsertId();
-                $customerCode = 'CUS/AIM - ' . str_pad((string)$newAccountId, 6, '0', STR_PAD_LEFT);
-                $customerIdStmt = $pdo->prepare('UPDATE accounts SET customer_id = :customer_id WHERE id = :id');
-                $customerIdStmt->execute(['customer_id' => $customerCode, 'id' => $newAccountId]);
-
-                $success = 'Account baru berhasil ditambahkan. Customer ID: ' . $customerCode;
+                $lockAcquired = false;
+                try {
+                    acquireCustomerIdLock($pdo);
+                    $lockAcquired = true;
+                    $pdo->beginTransaction();
+                    $params['npwp_file'] = $uploadName;
+                    $params['created_by'] = $currentUserId; $params['assigned_to'] = $postedAssignee;
+                    $params['created_at'] = date('Y-m-d H:i:s'); // Waktu input pertama dalam WIB.
+                    $sql = 'INSERT INTO accounts (company_name,business_type,customer_type,business_sector,business_sector_other,business_type_detail,city,province,annual_purchase_potential,current_supplier,lead_source,reference_name,full_address,pic_name,pic_phone,pic_email,npwp,npwp_file,created_by,assigned_to,created_at) VALUES (:company_name,:business_type,:customer_type,:business_sector,:business_sector_other,:business_type_detail,:city,:province,:annual_purchase_potential,:current_supplier,:lead_source,:reference_name,:full_address,:pic_name,:pic_phone,:pic_email,:npwp,:npwp_file,:created_by,:assigned_to,:created_at)';
+                    $pdo->prepare($sql)->execute($params);
+                    $newAccountId = (int)$pdo->lastInsertId();
+                    resequenceCustomerIds($pdo);
+                    $codeStmt = $pdo->prepare('SELECT customer_id FROM accounts WHERE id = :id LIMIT 1');
+                    $codeStmt->execute(['id' => $newAccountId]);
+                    $customerCode = (string)$codeStmt->fetchColumn();
+                    $pdo->commit();
+                    $success = 'Account baru berhasil ditambahkan. Customer ID: ' . $customerCode;
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    throw $e;
+                } finally {
+                    if ($lockAcquired) releaseCustomerIdLock($pdo);
+                }
             }
             $old = array_fill_keys(array_keys($old), '');
             $openModal = '';
