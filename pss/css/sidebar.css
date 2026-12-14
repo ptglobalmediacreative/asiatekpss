@@ -235,37 +235,208 @@
 }
 
 /* SHARED TOPBAR — dikelola dari sidebar.php/sidebar.css */
-.main-area{margin-left:258px;min-height:100vh}
-.topbar{position:sticky;top:0;z-index:20;min-height:76px;padding:12px 32px;background:rgba(255,255,255,.93);border-bottom:1px solid #eceef3;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(10px)}
-.topbar-left,.topbar-right,.profile{display:flex;align-items:center}
-.topbar-left{gap:12px}
-.topbar-section-title{font-size:12px;font-weight:700;color:#394255}
-.topbar-section-title span{padding:0 7px;color:#c1c6cf;font-weight:400}
-.topbar-right{gap:18px}
-.icon-button{position:relative;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#7e8795;display:grid;place-items:center;cursor:pointer}
-.icon-button:hover{background:#f7f5ef;color:#a17b2e}
-.icon-button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.notification-button i{position:absolute;top:6px;right:7px;width:5px;height:5px;border-radius:50%;background:#f16a58;border:1px solid #fff}
-.topbar-divider{height:28px;width:1px;background:#eceef2}
-.profile{gap:10px}
-.profile-link{cursor:pointer;padding:6px 9px;border-radius:9px;transition:background .18s ease}
-.profile-link:hover{background:#f7f5ef}
-.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#f4e8c8,#e4d2a3);color:#76591e;display:grid;place-items:center;font-size:11px;font-weight:800;border:2px solid #f5eedc;overflow:hidden;flex:none}
-.avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.profile-info{display:flex;flex-direction:column;gap:4px}
-.profile-info b{font-size:11px;color:#333b4b;font-weight:650}
-.profile-info span{font-size:9px;color:#a1a7b2}
-.profile-chevron{margin-left:3px;color:#7d8492;font-size:18px}
-.menu-toggle{display:none;border:0;background:transparent;color:#a17b2e;font-size:20px;cursor:pointer;padding:4px 7px}
-.mobile-overlay{display:none}
-@media(max-width:1200px){.main-area{margin-left:235px}.topbar{padding-left:23px;padding-right:23px}}
-@media(max-width:800px){
- .main-area{margin-left:0}
- .topbar{min-height:68px;padding:10px 17px}
- .topbar-left{flex:1}
- .topbar-right{gap:10px}
- .menu-toggle{display:block}
- .mobile-overlay{display:block;position:fixed;inset:0;z-index:25;background:rgba(15,18,22,.42);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
- .mobile-overlay.show{opacity:1;visibility:visible}
+.main-area {
+  margin-left: 258px;
+  min-height: 100vh;
 }
-@media(max-width:540px){.profile-info,.profile-chevron,.topbar-divider{display:none}.avatar{width:34px;height:34px}.topbar-right{gap:5px}.topbar-section-title{font-size:11px}.profile-link{padding:3px}}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 76px;
+  padding: 12px 32px;
+  background: rgba(255, 255, 255, 0.93);
+  border-bottom: 1px solid #eceef3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  backdrop-filter: blur(10px);
+}
+.topbar-left,
+.topbar-right,
+.profile {
+  display: flex;
+  align-items: center;
+}
+.topbar-left {
+  gap: 12px;
+}
+.topbar-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #394255;
+}
+.topbar-section-title span {
+  padding: 0 7px;
+  color: #c1c6cf;
+  font-weight: 400;
+}
+.topbar-right {
+  gap: 18px;
+}
+.icon-button {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #7e8795;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: #f7f5ef;
+  color: #a17b2e;
+}
+.icon-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notification-button i {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f16a58;
+  border: 1px solid #fff;
+}
+.topbar-divider {
+  height: 28px;
+  width: 1px;
+  background: #eceef2;
+}
+.profile {
+  gap: 10px;
+}
+.profile-link {
+  cursor: pointer;
+  padding: 6px 9px;
+  border-radius: 9px;
+  transition: background 0.18s ease;
+}
+.profile-link:hover {
+  background: #f7f5ef;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f4e8c8, #e4d2a3);
+  color: #76591e;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  border: 2px solid #f5eedc;
+  overflow: hidden;
+  flex: none;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-info b {
+  font-size: 11px;
+  color: #333b4b;
+  font-weight: 650;
+}
+.profile-info span {
+  font-size: 9px;
+  color: #a1a7b2;
+}
+.profile-chevron {
+  margin-left: 3px;
+  color: #7d8492;
+  font-size: 18px;
+}
+.menu-toggle {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: #a17b2e;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 7px;
+}
+.mobile-overlay {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .main-area {
+    margin-left: 235px;
+  }
+  .topbar {
+    padding-left: 23px;
+    padding-right: 23px;
+  }
+}
+@media (max-width: 800px) {
+  .main-area {
+    margin-left: 0;
+  }
+  .topbar {
+    min-height: 68px;
+    padding: 10px 17px;
+  }
+  .topbar-left {
+    flex: 1;
+  }
+  .topbar-right {
+    gap: 10px;
+  }
+  .menu-toggle {
+    display: block;
+  }
+  .mobile-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgba(15, 18, 22, 0.42);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s ease;
+  }
+  .mobile-overlay.show {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@media (max-width: 540px) {
+  .profile-info,
+  .profile-chevron,
+  .topbar-divider {
+    display: none;
+  }
+  .avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .topbar-right {
+    gap: 5px;
+  }
+  .topbar-section-title {
+    font-size: 11px;
+  }
+  .profile-link {
+    padding: 3px;
+  }
+}
