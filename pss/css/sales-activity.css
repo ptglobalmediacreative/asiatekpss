@@ -1,1 +1,40 @@
-.act-table{min-width:1500px}.act-table th,.act-table td{text-align:center;white-space:nowrap}.act-table a{text-decoration:none}.act-dialog{width:min(720px,calc(100% - 32px));max-height:90vh;overflow:auto;border:1px solid #e4e8ef;border-radius:16px;padding:26px;box-sizing:border-box;color:#292725;background:white;box-shadow:0 24px 80px #0004}.act-dialog::backdrop{background:#15151599;backdrop-filter:blur(3px)}.act-dialog input[readonly]{background:#f7f7f5;color:#667085}.act-table tr[hidden]{display:none!important}.act-table .um-row-actions form{margin:0}.act-table .customer-id-badge:hover{background:#f0dfad}
+.act-table {
+  min-width: 1500px;
+}
+.act-table th,
+.act-table td {
+  text-align: center;
+  white-space: nowrap;
+}
+.act-table a {
+  text-decoration: none;
+}
+.act-dialog {
+  width: min(720px, calc(100% - 32px));
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid #e4e8ef;
+  border-radius: 16px;
+  padding: 26px;
+  box-sizing: border-box;
+  color: #292725;
+  background: white;
+  box-shadow: 0 24px 80px #0004;
+}
+.act-dialog::backdrop {
+  background: #15151599;
+  backdrop-filter: blur(3px);
+}
+.act-dialog input[readonly] {
+  background: #f7f7f5;
+  color: #667085;
+}
+.act-table tr[hidden] {
+  display: none !important;
+}
+.act-table .um-row-actions form {
+  margin: 0;
+}
+.act-table .customer-id-badge:hover {
+  background: #f0dfad;
+}
