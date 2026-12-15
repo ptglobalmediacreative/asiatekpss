@@ -1167,3 +1167,47 @@ body.aim-profile-open {
     animation: none;
   }
 }
+
+/* Notification interaction fix */
+.topbar {
+  z-index: 40;
+  overflow: visible;
+}
+.topbar-right {
+  overflow: visible;
+}
+.aim-notice {
+  z-index: 2;
+}
+.aim-notice > summary {
+  list-style: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.aim-notice > summary::-webkit-details-marker {
+  display: none;
+}
+.aim-notice > summary::marker {
+  content: "";
+}
+.aim-notice > summary svg,
+.aim-notice-badge {
+  pointer-events: none;
+}
+.aim-notice:not([open]) > .aim-notice-panel {
+  display: none !important;
+}
+.aim-notice[open] > .aim-notice-panel {
+  display: block;
+  z-index: 100;
+}
+.topbar .aim-notice[open] .notification-button {
+  background: #f8f0de;
+  border-color: #d8b45f;
+  color: #805d20;
+}
+@media (max-width: 800px) {
+  body.sidebar-open .topbar {
+    z-index: 20;
+  }
+}

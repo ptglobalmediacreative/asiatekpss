@@ -316,15 +316,15 @@ if (!function_exists('aim_topbar_escape')) {
                 $aimNoticeError = 'Notifikasi belum dapat dimuat. Periksa konfigurasi database.';
             }
             ?>
-            <div class="aim-notice" id="aimNotice">
-                <button class="icon-button notification-button" id="aimNoticeOpen" type="button" aria-label="Notifikasi" aria-expanded="false" aria-controls="aimNoticePanel">
+            <details class="aim-notice" id="aimNotice">
+                <summary class="icon-button notification-button" id="aimNoticeOpen" aria-label="Notifikasi" aria-controls="aimNoticePanel">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
                     <span class="aim-notice-badge" id="aimNoticeBadge" <?= $aimNoticeUnread ? '' : 'hidden' ?>><?= min(99, $aimNoticeUnread) ?><?= $aimNoticeUnread > 99 ? '+' : '' ?></span>
-                </button>
-                <section class="aim-notice-panel" id="aimNoticePanel" aria-labelledby="aimNoticeTitle" hidden>
+                </summary>
+                <section class="aim-notice-panel" id="aimNoticePanel" aria-labelledby="aimNoticeTitle">
                     <div class="aim-notice-header">
                         <div><span class="aim-notice-kicker">AIM PSS / ACTIVITY CENTER</span><h2 id="aimNoticeTitle">Notifikasi</h2><p>Informasi dan aktivitas terbaru Anda.</p></div>
-                        <button type="button" class="aim-notice-close" id="aimNoticeClose" aria-label="Tutup notifikasi">&times;</button>
+                        <button type="button" class="aim-notice-close" id="aimNoticeClose" onclick="this.closest('details').open=false" aria-label="Tutup notifikasi">&times;</button>
                     </div>
                     <div class="aim-notice-toolbar">
                         <div class="aim-notice-filters" role="group" aria-label="Filter notifikasi">
@@ -350,7 +350,7 @@ if (!function_exists('aim_topbar_escape')) {
                     </div>
                     <div class="aim-notice-footer"><span class="aim-notice-footer-dot"></span> AIM PSS &middot; Notification Center</div>
                 </section>
-            </div>
+            </details>
             <span class="topbar-divider"></span>
             <button class="profile profile-link" id="aimProfileOpen" type="button" title="Lihat detail profil dan pengaturan akun">
                 <div class="avatar">
@@ -452,6 +452,7 @@ if (!function_exists('aim_topbar_escape')) {
     const noticeOpen = document.getElementById('aimNoticeOpen');
     const noticePanel = document.getElementById('aimNoticePanel');
     const noticeClose = document.getElementById('aimNoticeClose');
+    if (noticeRoot && noticeOpen && noticePanel && noticeClose) {
     const noticeItems = Array.from(noticeRoot.querySelectorAll('.aim-notice-item'));
     const noticeFilters = Array.from(noticeRoot.querySelectorAll('[data-notice-filter]'));
     const noticeReadAll = document.getElementById('aimNoticeReadAll');
@@ -472,15 +473,9 @@ if (!function_exists('aim_topbar_escape')) {
         noticeFilters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.noticeFilter === noticeFilter)));
     }
     function closeNotices(restoreFocus = false) {
-        noticePanel.hidden = true;
-        noticeOpen.setAttribute('aria-expanded', 'false');
+        noticeRoot.open = false;
         if (restoreFocus) noticeOpen.focus();
     }
-    noticeOpen.addEventListener('click', () => {
-        if (!noticePanel.hidden) { closeNotices(); return; }
-        noticePanel.hidden = false;
-        noticeOpen.setAttribute('aria-expanded', 'true');
-    });
     noticeClose.addEventListener('click', () => closeNotices(true));
     noticeFilters.forEach(button => button.addEventListener('click', () => { noticeFilter = button.dataset.noticeFilter; refreshNotices(); }));
     async function saveNotice(action, item = null) {
@@ -502,8 +497,9 @@ if (!function_exists('aim_topbar_escape')) {
     noticeItems.forEach(item => item.addEventListener('click', () => saveNotice('read', item)));
     noticeReadAll.addEventListener('click', () => saveNotice('read_all'));
     document.addEventListener('click', event => { if (!noticeRoot.contains(event.target)) closeNotices(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !noticePanel.hidden) closeNotices(true); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && noticeRoot.open) closeNotices(true); });
     refreshNotices();
+    }
 
     const profileModal = document.getElementById('aimProfileModal');
     const profileOpen = document.getElementById('aimProfileOpen');
