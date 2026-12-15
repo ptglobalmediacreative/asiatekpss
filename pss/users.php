@@ -216,11 +216,21 @@ $users = [];
 try {
     $list = $pdo->query(
         'SELECT id, full_name, username, birth_place, birth_date, phone,
-                employee_id, position, email, role, is_active, created_at
+                employee_id, position, email, role, is_active, created_at, last_login_at
          FROM users
          ORDER BY id DESC'
     );
     $users = $list->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($users as &$userRow) {
+        $userRow['last_login_label'] = 'Belum tercatat';
+        if (!empty($userRow['last_login_at'])) {
+            try {
+                $loginTime = new DateTimeImmutable($userRow['last_login_at'], new DateTimeZone('UTC'));
+                $userRow['last_login_label'] = $loginTime->setTimezone(new DateTimeZone('Asia/Jakarta'))->format('d M Y, H:i:s') . ' WIB';
+            } catch (Exception $e) { /* Keep fallback label. */ }
+        }
+    }
+    unset($userRow);
 } catch (PDOException $e) {
     $error = $error ?: 'Data user belum dapat ditampilkan. Periksa struktur tabel users.';
 }
@@ -236,7 +246,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
     <title>User Management | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
-    <link rel="stylesheet" href="css/sidebar.css?v=3.0"">
+    <link rel="stylesheet" href="css/sidebar.css?v=3.0">
     <link rel="stylesheet" href="css/users.css?v=8.2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -317,7 +327,7 @@ $activeUsers = count(array_filter($users, static fn($u) => (int) $u['is_active']
  <td><div class="um-person"><span class="um-avatar"><?= h($initials) ?></span><strong><?= h($u['full_name']) ?></strong></div></td>
  <td><?= h($u['email'] ?: '-') ?></td><td><?= h($u['username']) ?></td>
  <td><span class="um-status <?= $statusKey ?>"><?= $statusKey === 'active' ? 'Active' : 'Inactive' ?></span></td>
- <td><span class="um-role"><?= h(ucwords((string)$u['role'])) ?></span></td><td><?= h($joinedLabel) ?></td><td class="um-last-active">—</td>
+ <td><span class="um-role"><?= h(ucwords((string)$u['role'])) ?></span></td><td><?= h($joinedLabel) ?></td><td class="um-last-active" title="Waktu terakhir berhasil login"><?= h($u['last_login_label']) ?></td>
  <td class="um-action-cell"><div class="um-row-actions">
   <button type="button" class="um-icon-action js-edit-user" title="Edit" aria-label="Edit user" data-user='<?= h(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
   <?php if ($canDeleteUsers): ?>
@@ -449,8 +459,8 @@ const modals = ['createModal','detailModal','editModal'].map(id=>document.getEle
             allRows.filter(r => !r.hidden).forEach(r => { const c = r.querySelector('.row-user-check'); if (c) c.checked = e.target.checked; });
         });
         document.getElementById('exportUsers')?.addEventListener('click', () => {
-            const headers = ['Full Name','Email','Username','Status','Role','Joined Date'];
-            const csv = [headers, ...filtered().map(r => Array.from(r.cells).slice(1,7).map(c => c.innerText.trim()))]
+            const headers = ['Full Name','Email','Username','Status','Role','Joined Date','Last Active'];
+            const csv = [headers, ...filtered().map(r => Array.from(r.cells).slice(1,8).map(c => c.innerText.trim()))]
                 .map(a => a.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
             const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
             const a = document.createElement('a'); a.href = url; a.download = 'aim-pss-users.csv'; a.click(); URL.revokeObjectURL(url);
@@ -462,7 +472,7 @@ const modals = ['createModal','detailModal','editModal'].map(id=>document.getEle
     const labels = [
       ['Nama Lengkap','full_name'],['Username','username'],['Tempat Lahir','birth_place'],
       ['Tanggal Lahir','birth_date'],['Nomor Handphone','phone'],['No. Identitas','employee_id'],
-      ['Jabatan','position'],['Email','email'],['Role Sistem','role'],['Status','is_active']
+      ['Jabatan','position'],['Email','email'],['Role Sistem','role'],['Status','is_active'],['Terakhir Login','last_login_label']
     ];
     document.querySelectorAll('.js-detail-user').forEach(btn=>btn.addEventListener('click',()=>{
         const u=JSON.parse(btn.dataset.user||'{}');
