@@ -187,7 +187,7 @@ if (!function_exists('aim_sidebar_active')) {
             <span>Dashboard</span>
         </a>
 
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php']) ?>" href="sales-activity.php">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php', 'detailaktivitas.php']) ?>" href="sales-activity.php">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span>
             <span>Sales Activity</span>
         </a>
@@ -257,6 +257,7 @@ $aimPageTitles = [
     'users.php' => 'User Management',
     'sales-activity.php' => 'Sales Activity',
     'sales_activity.php' => 'Sales Activity',
+    'detailaktivitas.php' => 'Sales Activity',
     'sales-pipeline.php' => 'Sales Pipeline',
     'sales_pipeline.php' => 'Sales Pipeline',
     'quotation.php' => 'Quotation',
