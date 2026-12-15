@@ -1,0 +1,5 @@
+<?php
+require __DIR__.'/activity_common.php';
+$id=(int)($_GET['id']??0);$q=$pdo->prepare($base.' WHERE s.id=? AND '.$visibility);$q->execute([$id]);$r=$q->fetch();if(!$r){http_response_code(404);exit('Aktivitas tidak ditemukan atau akses ditolak.');}
+act_head('Detail Aktivitas'); ?>
+<div class="um-heading"><span class="eyebrow">SALES ACTIVITY</span><h1>Detail Aktivitas</h1><p><?=act_h($r['activity_number'])?></p></div><section class="um-users-card"><div class="um-detail-grid"><?php foreach(['activity_number'=>'Activity Number','company_name'=>'Nama Perusahaan','business_type'=>'Badan Usaha','business_sector'=>'Sektor Usaha','city'=>'Kota','customer_type'=>'Tipe Customer','lead_source'=>'Lead Source','pic_name'=>'Nama PIC','prospect_type'=>'Jenis Prospek','status'=>'Status','last_activity'=>'Last Activity (WIB)','sales_name'=>'Sales'] as $k=>$v):?><div class="um-detail-item"><span><?=act_h($v)?></span><strong><?=act_h($r[$k]??'—')?></strong></div><?php endforeach;?></div><div class="um-table-footer"><a class="um-text-detail" href="sales-activity.php">← Kembali ke Sales Activity</a></div></section><?php act_end(); ?>

@@ -187,7 +187,7 @@ if (!function_exists('aim_sidebar_active')) {
             <span>Dashboard</span>
         </a>
 
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php']) ?>" href="#">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php']) ?>" href="sales-activity.php">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span>
             <span>Sales Activity</span>
         </a>
