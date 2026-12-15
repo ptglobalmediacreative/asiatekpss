@@ -295,10 +295,62 @@ if (!function_exists('aim_topbar_escape')) {
             <span class="topbar-section-title">AIM PSS <span>/</span> <?= aim_topbar_escape($aimPageTitle) ?></span>
         </div>
         <div class="topbar-right">
-            <button class="icon-button notification-button" type="button" aria-label="Notifikasi">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-                <i></i>
-            </button>
+            <?php
+            $aimNoticeItems = [];
+            $aimNoticeUnread = 0;
+            $aimNoticeError = '';
+            if (empty($_SESSION['csrf_notice'])) $_SESSION['csrf_notice'] = bin2hex(random_bytes(32));
+            try {
+                if (!($aimDb instanceof PDO) || $aimProfileId < 1) throw new RuntimeException('Session or PDO unavailable');
+                require_once __DIR__ . '/notification_helper.php';
+                $aimDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                if ($aimProfileMessage !== '') aim_notify($aimDb, $aimProfileId, 'Pengaturan akun', $aimProfileMessage, 'success');
+                $q = $aimDb->prepare('SELECT id,title,message,type,created_at AS time,read_at IS NOT NULL AS `read` FROM notifications WHERE user_id=? ORDER BY (read_at IS NULL) DESC,id DESC LIMIT 100');
+                $q->execute([$aimProfileId]);
+                $aimNoticeItems = $q->fetchAll(PDO::FETCH_ASSOC);
+                $q = $aimDb->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL');
+                $q->execute([$aimProfileId]);
+                $aimNoticeUnread = (int)$q->fetchColumn();
+            } catch (Throwable $e) {
+                error_log('AIM notification load: ' . $e->getMessage());
+                $aimNoticeError = 'Notifikasi belum dapat dimuat. Periksa konfigurasi database.';
+            }
+            ?>
+            <div class="aim-notice" id="aimNotice">
+                <button class="icon-button notification-button" id="aimNoticeOpen" type="button" aria-label="Notifikasi" aria-expanded="false" aria-controls="aimNoticePanel">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                    <span class="aim-notice-badge" id="aimNoticeBadge" <?= $aimNoticeUnread ? '' : 'hidden' ?>><?= min(99, $aimNoticeUnread) ?><?= $aimNoticeUnread > 99 ? '+' : '' ?></span>
+                </button>
+                <section class="aim-notice-panel" id="aimNoticePanel" aria-labelledby="aimNoticeTitle" hidden>
+                    <div class="aim-notice-header">
+                        <div><span class="aim-notice-kicker">AIM PSS / ACTIVITY CENTER</span><h2 id="aimNoticeTitle">Notifikasi</h2><p>Informasi dan aktivitas terbaru Anda.</p></div>
+                        <button type="button" class="aim-notice-close" id="aimNoticeClose" aria-label="Tutup notifikasi">&times;</button>
+                    </div>
+                    <div class="aim-notice-toolbar">
+                        <div class="aim-notice-filters" role="group" aria-label="Filter notifikasi">
+                            <button type="button" data-notice-filter="all" aria-pressed="true">Semua</button>
+                            <button type="button" data-notice-filter="unread" aria-pressed="false">Belum dibaca <span id="aimNoticeCount"><?= $aimNoticeUnread ?></span></button>
+                        </div>
+                        <button type="button" id="aimNoticeReadAll" class="aim-notice-readall">Tandai semua dibaca</button>
+                    </div>
+                    <div id="aimNoticeStatus" role="status" style="padding:8px 16px;color:#a3312b" <?= $aimNoticeError ? '' : 'hidden' ?>><?= aim_topbar_escape($aimNoticeError) ?></div>
+                    <div class="aim-notice-list">
+                        <?php foreach ($aimNoticeItems as $notice):
+                            $type = in_array($notice['type'] ?? '', ['success', 'warning', 'info'], true) ? $notice['type'] : 'info'; ?>
+                            <button type="button" class="aim-notice-item" data-id="<?= (int)$notice['id'] ?>" data-unread="<?= empty($notice['read']) ? '1' : '0' ?>">
+                                <span class="aim-notice-symbol <?= $type ?>" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><?php if ($type === 'success'): ?><path d="m8 12 3 3 5-6"/><?php elseif ($type === 'warning'): ?><path d="M12 7v6m0 4h.01"/><?php else: ?><path d="M12 11v6m0-10h.01"/><?php endif; ?></svg></span>
+                                <span class="aim-notice-copy"><strong><?= aim_topbar_escape($notice['title'] ?? 'Notifikasi') ?></strong><span><?= aim_topbar_escape($notice['message'] ?? '') ?></span><small><?= aim_topbar_escape($notice['time'] ?? '') ?></small></span>
+                                <span class="aim-notice-dot" aria-hidden="true"></span>
+                            </button>
+                        <?php endforeach; ?>
+                        <div class="aim-notice-empty" id="aimNoticeEmpty" <?= $aimNoticeItems ? 'hidden' : '' ?>>
+                            <span class="aim-notice-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span>
+                            <strong id="aimNoticeEmptyTitle">Belum ada notifikasi</strong><p>Informasi terbaru akan muncul di sini.</p>
+                        </div>
+                    </div>
+                    <div class="aim-notice-footer"><span class="aim-notice-footer-dot"></span> AIM PSS &middot; Notification Center</div>
+                </section>
+            </div>
             <span class="topbar-divider"></span>
             <button class="profile profile-link" id="aimProfileOpen" type="button" title="Lihat detail profil dan pengaturan akun">
                 <div class="avatar">
@@ -395,6 +447,64 @@ if (!function_exists('aim_topbar_escape')) {
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') { closeSidebar(); closeProfile(); }
     });
+
+    const noticeRoot = document.getElementById('aimNotice');
+    const noticeOpen = document.getElementById('aimNoticeOpen');
+    const noticePanel = document.getElementById('aimNoticePanel');
+    const noticeClose = document.getElementById('aimNoticeClose');
+    const noticeItems = Array.from(noticeRoot.querySelectorAll('.aim-notice-item'));
+    const noticeFilters = Array.from(noticeRoot.querySelectorAll('[data-notice-filter]'));
+    const noticeReadAll = document.getElementById('aimNoticeReadAll');
+    let noticeFilter = 'all';
+    let totalUnread = <?= (int)$aimNoticeUnread ?>;
+    let noticeBusy = false;
+    function refreshNotices() {
+        const count = totalUnread;
+        const badge = document.getElementById('aimNoticeBadge');
+        badge.hidden = count === 0;
+        badge.textContent = count > 99 ? '99+' : String(count);
+        noticeOpen.setAttribute('aria-label', 'Notifikasi, ' + count + ' belum dibaca');
+        document.getElementById('aimNoticeCount').textContent = count;
+        noticeReadAll.disabled = count === 0 || noticeBusy;
+        noticeItems.forEach(item => { item.hidden = noticeFilter === 'unread' && item.dataset.unread !== '1'; });
+        document.getElementById('aimNoticeEmpty').hidden = noticeItems.some(item => !item.hidden);
+        document.getElementById('aimNoticeEmptyTitle').textContent = noticeFilter === 'unread' ? 'Tidak ada notifikasi belum dibaca' : 'Belum ada notifikasi';
+        noticeFilters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.noticeFilter === noticeFilter)));
+    }
+    function closeNotices(restoreFocus = false) {
+        noticePanel.hidden = true;
+        noticeOpen.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) noticeOpen.focus();
+    }
+    noticeOpen.addEventListener('click', () => {
+        if (!noticePanel.hidden) { closeNotices(); return; }
+        noticePanel.hidden = false;
+        noticeOpen.setAttribute('aria-expanded', 'true');
+    });
+    noticeClose.addEventListener('click', () => closeNotices(true));
+    noticeFilters.forEach(button => button.addEventListener('click', () => { noticeFilter = button.dataset.noticeFilter; refreshNotices(); }));
+    async function saveNotice(action, item = null) {
+        if (noticeBusy || (item && item.dataset.unread !== '1')) return;
+        noticeBusy = true; refreshNotices();
+        const status = document.getElementById('aimNoticeStatus');
+        try {
+            const body = new URLSearchParams({action, csrf_token: <?= json_encode($_SESSION['csrf_notice']) ?>, id: item ? item.dataset.id : ''});
+            const response = await fetch('api/notification_api.php', {method:'POST', body, credentials:'same-origin'});
+            const data = await response.json();
+            if (!response.ok || !data.ok) throw new Error('Save failed');
+            totalUnread = data.unread;
+            if (item) item.dataset.unread = '0';
+            else noticeItems.forEach(n => n.dataset.unread = '0');
+            status.hidden = true;
+        } catch (e) { status.textContent = 'Status belum berhasil disimpan. Silakan coba lagi.'; status.hidden = false; }
+        finally { noticeBusy = false; refreshNotices(); }
+    }
+    noticeItems.forEach(item => item.addEventListener('click', () => saveNotice('read', item)));
+    noticeReadAll.addEventListener('click', () => saveNotice('read_all'));
+    document.addEventListener('click', event => { if (!noticeRoot.contains(event.target)) closeNotices(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !noticePanel.hidden) closeNotices(true); });
+    refreshNotices();
+
     const profileModal = document.getElementById('aimProfileModal');
     const profileOpen = document.getElementById('aimProfileOpen');
     const profileClose = document.getElementById('aimProfileClose');
