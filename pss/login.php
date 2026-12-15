@@ -116,6 +116,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['full_name'] = $user['full_name'];
                     $_SESSION['role'] = $user['role'];
 
+                    // Catat waktu login berhasil (UTC, ditampilkan sebagai WIB di users.php).
+                    try {
+                        $lastLoginStmt = $pdo->prepare(
+                            'UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = :id'
+                        );
+                        $lastLoginStmt->execute(['id' => (int)$user['id']]);
+                    } catch (PDOException $lastLoginError) {
+                        // Jangan menghalangi login jika pencatatan belum tersedia.
+                        error_log('AIM PSS Last Login Error: ' . $lastLoginError->getMessage());
+                    }
+
                     // Reset login attempts
                     $_SESSION['login_attempts'] = 0;
                     $_SESSION['login_locked_until'] = 0;
