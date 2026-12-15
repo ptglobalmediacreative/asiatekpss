@@ -32,7 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
         $aimProfileError = 'Sesi tidak valid. Silakan muat ulang halaman dan coba kembali.';
     } else {
         $profileAction = (string)$_POST['aim_profile_action'];
+        $aimStage = 'database';
+        $aimNewFile = null;
         try {
+            $aimDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             if ($profileAction === 'change_password') {
                 $q = $aimDb->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
                 $q->execute(['id' => $aimProfileId]);
@@ -60,23 +63,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
                     $aimProfileError = 'Ukuran foto maksimal 2 MB.';
                 } else {
                     $tmp = $_FILES['profile_photo']['tmp_name'];
-                    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+                    $aimStage = 'image';
+                    $imageInfo = @getimagesize($tmp);
+                    $mime = $imageInfo['mime'] ?? ''; 
                     $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-                    if (!isset($allowed[$mime]) || @getimagesize($tmp) === false) {
+                    if (!isset($allowed[$mime]) || $imageInfo === false) {
                         $aimProfileError = 'Format foto harus JPG, PNG, atau WEBP.';
                     } else {
+                        $aimStage = 'folder';
                         $dir = __DIR__ . '/uploads/profiles';
                         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
                             $aimProfileError = 'Folder foto tidak dapat dibuat. Periksa izin folder hosting.';
                         } else {
+                            $aimStage = 'database';
                             $q = $aimDb->prepare('SELECT profile_photo FROM users WHERE id = :id LIMIT 1');
                             $q->execute(['id' => $aimProfileId]);
                             $oldPhoto = (string)$q->fetchColumn();
                             $filename = 'user_' . $aimProfileId . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
+                            $aimStage = 'folder';
+                            if (!is_writable($dir)) {
+                                throw new RuntimeException('Upload directory is not writable');
+                            }
                             if (move_uploaded_file($tmp, $dir . '/' . $filename)) {
+                                $aimNewFile = $dir . '/' . $filename;
+                                $aimStage = 'database';
                                 $photoPath = 'uploads/profiles/' . $filename;
                                 $q = $aimDb->prepare('UPDATE users SET profile_photo = :photo WHERE id = :id');
                                 $q->execute(['photo' => $photoPath, 'id' => $aimProfileId]);
+                                $aimNewFile = null;
                                 if ($oldPhoto !== '' && strpos($oldPhoto, 'uploads/profiles/') === 0) {
                                     $oldFile = __DIR__ . '/' . $oldPhoto;
                                     if (is_file($oldFile) && realpath(dirname($oldFile)) === realpath($dir)) @unlink($oldFile);
@@ -91,7 +105,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
             }
         } catch (Throwable $e) {
             error_log('AIM profile update: ' . $e->getMessage());
-            $aimProfileError = 'Permintaan profil gagal diproses. Periksa struktur database dan izin folder upload.';
+            if ($aimNewFile !== null && is_file($aimNewFile)) @unlink($aimNewFile);
+            $sqlState = $e instanceof PDOException ? (string)$e->getCode() : '';
+            if ($sqlState === '42S22') {
+                $aimProfileError = $profileAction === 'upload_photo'
+                    ? 'Kolom profile_photo tidak ditemukan. Periksa struktur tabel users.'
+                    : 'Kolom password_hash tidak ditemukan. Sesuaikan dengan kolom password pada sistem login.';
+            } elseif ($aimStage === 'folder') {
+                $aimProfileError = 'Folder uploads/profiles tidak dapat ditulis. Periksa kepemilikan dan izin folder hosting.';
+            } elseif ($aimStage === 'image') {
+                $aimProfileError = 'Foto tidak dapat dibaca oleh PHP. Periksa format file dan konfigurasi PHP.';
+            } else {
+                $aimProfileError = 'Pembaruan profil gagal pada database. Periksa PHP error log (AIM profile update).';
+            }
         }
     }
 }
