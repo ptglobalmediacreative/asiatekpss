@@ -10,8 +10,13 @@
  */
 
 // Profile dropdown/modal: seluruh proses dijalankan langsung dari shared sidebar.
-if (!isset($pdo)) {
-    require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/config/config.php';
+// Gunakan koneksi PDO yang sudah disediakan konfigurasi aplikasi.
+$aimDb = $pdo ?? $GLOBALS['pdo'] ?? null;
+if (!($aimDb instanceof PDO)) {
+    foreach ([$conn ?? null, $db ?? null, $connection ?? null] as $candidate) {
+        if ($candidate instanceof PDO) { $aimDb = $candidate; break; }
+    }
 }
 if (empty($_SESSION['csrf_profile'])) {
     $_SESSION['csrf_profile'] = bin2hex(random_bytes(32));
@@ -23,13 +28,13 @@ $aimProfileUser = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])) {
     $token = (string)($_POST['csrf_token'] ?? '');
-    if ($aimProfileId < 1 || !hash_equals($_SESSION['csrf_profile'], $token)) {
+    if (!($aimDb instanceof PDO) || $aimProfileId < 1 || !hash_equals($_SESSION['csrf_profile'], $token)) {
         $aimProfileError = 'Sesi tidak valid. Silakan muat ulang halaman dan coba kembali.';
     } else {
         $profileAction = (string)$_POST['aim_profile_action'];
         try {
             if ($profileAction === 'change_password') {
-                $q = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
+                $q = $aimDb->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
                 $q->execute(['id' => $aimProfileId]);
                 $hash = (string)$q->fetchColumn();
                 $current = (string)($_POST['current_password'] ?? '');
@@ -44,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
                 } elseif ($new === $current) {
                     $aimProfileError = 'Password baru harus berbeda dari password saat ini.';
                 } else {
-                    $q = $pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+                    $q = $aimDb->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
                     $q->execute(['hash' => password_hash($new, PASSWORD_DEFAULT), 'id' => $aimProfileId]);
                     $aimProfileMessage = 'Password berhasil diperbarui.';
                 }
@@ -64,13 +69,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
                         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
                             $aimProfileError = 'Folder foto tidak dapat dibuat. Periksa izin folder hosting.';
                         } else {
-                            $q = $pdo->prepare('SELECT profile_photo FROM users WHERE id = :id LIMIT 1');
+                            $q = $aimDb->prepare('SELECT profile_photo FROM users WHERE id = :id LIMIT 1');
                             $q->execute(['id' => $aimProfileId]);
                             $oldPhoto = (string)$q->fetchColumn();
                             $filename = 'user_' . $aimProfileId . '_' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
                             if (move_uploaded_file($tmp, $dir . '/' . $filename)) {
                                 $photoPath = 'uploads/profiles/' . $filename;
-                                $q = $pdo->prepare('UPDATE users SET profile_photo = :photo WHERE id = :id');
+                                $q = $aimDb->prepare('UPDATE users SET profile_photo = :photo WHERE id = :id');
                                 $q->execute(['photo' => $photoPath, 'id' => $aimProfileId]);
                                 if ($oldPhoto !== '' && strpos($oldPhoto, 'uploads/profiles/') === 0) {
                                     $oldFile = __DIR__ . '/' . $oldPhoto;
@@ -85,24 +90,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aim_profile_action'])
                 }
             }
         } catch (Throwable $e) {
+            error_log('AIM profile update: ' . $e->getMessage());
             $aimProfileError = 'Permintaan profil gagal diproses. Periksa struktur database dan izin folder upload.';
         }
     }
 }
 
+$aimProfileLoadError = '';
 try {
-    $q = $pdo->prepare('SELECT id, full_name, username, birth_place, birth_date, phone, employee_id, position, email, role, profile_photo, created_at FROM users WHERE id = :id LIMIT 1');
-    $q->execute(['id' => $aimProfileId]);
-    $aimProfileUser = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+    if (!($aimDb instanceof PDO)) {
+        throw new RuntimeException('Koneksi PDO tidak ditemukan pada config/config.php.');
+    }
+    if ($aimProfileId < 1) {
+        $aimProfileLoadError = 'Sesi pengguna tidak ditemukan. Silakan login ulang.';
+    } else {
+        // Hindari kegagalan SELECT akibat kolom profil opsional yang belum tersedia.
+        $q = $aimDb->prepare('SELECT * FROM users WHERE id = :id LIMIT 1');
+        if (!$q || !$q->execute(['id' => $aimProfileId])) {
+            throw new RuntimeException('Query users gagal dijalankan.');
+        }
+        $aimProfileUser = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+        if (!$aimProfileUser) {
+            $aimProfileLoadError = 'Akun pengguna tidak ditemukan. Silakan login ulang.';
+        } else {
+            $aimProfileUser = array_intersect_key($aimProfileUser, array_flip([
+                'id', 'full_name', 'username', 'birth_place', 'birth_date',
+                'phone', 'employee_id', 'position', 'email', 'role', 'profile_photo'
+            ]));
+            $aimProfileUser += array_fill_keys(['full_name', 'username', 'role', 'profile_photo'], '');
+        }
+    }
 } catch (Throwable $e) {
-    $aimProfileUser = [];
-}
-if ($aimProfileUser) {
-    $aimTopbarName = (string)($aimProfileUser['full_name'] ?: $aimProfileUser['username']);
-    $aimTopbarRole = ucwords(str_replace(['_', '-'], ' ', (string)$aimProfileUser['role']));
-    $aimTopbarPhoto = $aimProfileUser['profile_photo'] ?: null;
-    $aimNameParts = preg_split('/\s+/', trim($aimTopbarName));
-    $aimTopbarInitials = strtoupper(substr($aimNameParts[0] ?? 'U', 0, 1) . (count($aimNameParts) > 1 ? substr((string)end($aimNameParts), 0, 1) : ''));
+    error_log('AIM profile load: ' . $e->getMessage());
+    $aimProfileLoadError = 'Data profil gagal dimuat. Hubungi administrator untuk memeriksa koneksi database.';
 }
 
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
@@ -224,6 +244,12 @@ $aimTopbarName = (string)($fullName ?? $_SESSION['full_name'] ?? $_SESSION['user
 $aimTopbarRole = (string)($displayRole ?? ucwords(str_replace(['_', '-'], ' ', (string)($_SESSION['role'] ?? 'User'))));
 $aimTopbarPhoto = $profilePhoto ?? null;
 $aimTopbarInitials = $initials ?? '';
+if ($aimProfileUser) {
+    $aimTopbarName = (string)($aimProfileUser['full_name'] ?: ($aimProfileUser['username'] ?: $aimTopbarName));
+    $aimTopbarRole = $aimProfileUser['role'] ? ucwords(str_replace(['_', '-'], ' ', (string)$aimProfileUser['role'])) : $aimTopbarRole;
+    $aimTopbarPhoto = $aimProfileUser['profile_photo'] ?: null;
+    $aimTopbarInitials = '';
+}
 if ($aimTopbarInitials === '') {
     $aimParts = preg_split('/\s+/', trim($aimTopbarName));
     $aimTopbarInitials = strtoupper(substr($aimParts[0] ?? 'U', 0, 1) . (count($aimParts) > 1 ? substr((string)end($aimParts), 0, 1) : ''));
@@ -313,7 +339,7 @@ if (!function_exists('aim_topbar_escape')) {
             <button type="submit">Simpan Password</button>
           </form>
         </div>
-        <?php else: ?><p>Data profil belum dapat dimuat.</p><?php endif; ?>
+        <?php else: ?><div class="aim-profile-alert error"><?= aim_topbar_escape($aimProfileLoadError ?: 'Data profil belum dapat dimuat.') ?></div><?php endif; ?>
       </section>
     </div>
 <script>
