@@ -1,4 +1,41 @@
-Options -Indexes
-<FilesMatch "\.(php|phtml|php[0-9]?|phar)$">
-    Require all denied
-</FilesMatch>
+# ==========================================================
+# AIM PSS - CLEAN URL
+# Lokasi: public_html/pss/.htaccess
+# Apache 2.4 + mod_rewrite, URL aplikasi: /pss/
+# ==========================================================
+
+Options -Indexes -MultiViews
+
+RewriteEngine On
+RewriteBase /pss/
+
+# Lindungi konfigurasi dan file PHP internal (include tetap dapat berjalan).
+RewriteRule ^config(?:/|$) - [F,END,NC]
+RewriteRule ^(?:sidebar|activity_common|notification_helper)\.php(?:/.*)?$ - [F,END,NC]
+
+# Pertahanan tambahan: jangan jalankan file PHP dari folder upload.
+# Pertahankan juga .htaccess khusus folder uploads yang sudah ada.
+RewriteRule ^uploads/.*\.(?:php[0-9]*|phtml|phar)(?:[./]|$) - [F,END,NC]
+
+# Redirect URL menu lama .php ke URL bersih.
+# Hanya GET/HEAD: POST login, form, upload dan API tidak di-redirect.
+# THE_REQUEST membedakan permintaan browser dari rewrite internal.
+# Query string (id, month, sales, attachment, dll.) tetap diteruskan.
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+pss/[A-Za-z0-9_-]+\.php(?:[?\s])
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^(index|login|logout|dashboard|accounts|account-management|account_management|accountmanagement|users|sales-activity|sales_activity|detailaktivitas|sales-pipeline|sales_pipeline|quotation|transaction-request|transaction_request|sales-report|sales_report)\.php$ /pss/$1 [R=302,L]
+
+# URL tanpa .php diproses oleh file PHP aslinya.
+# Hanya route menu yang diizinkan dan hanya jika file PHP benar-benar ada.
+# File/folder fisik seperti CSS, JS, gambar, dan API tetap diakses biasa.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(index|login|logout|dashboard|accounts|account-management|account_management|accountmanagement|users|sales-activity|sales_activity|detailaktivitas|sales-pipeline|sales_pipeline|quotation|transaction-request|transaction_request|sales-report|sales_report)$ $1.php [END]
+
+# Catatan:
+# - Setelah dipastikan berjalan pada hosting, R=302 boleh diubah ke R=301.
+# - Jika menambah menu PHP baru, tambahkan nama file (tanpa .php) ke
+#   kedua daftar route di atas. Jangan tambahkan helper atau endpoint API.
+# - Jangan menimpa aturan PHP handler/cPanel/HTTPS yang sudah ada di hosting.
