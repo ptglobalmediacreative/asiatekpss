@@ -1,0 +1,29 @@
+# AIM PSS - Clean URLs (revisi)
+# Paste into EXACT filename .htaccess in public_html/pss/
+# Preserve any existing hosting PHP handler and HTTPS directives.
+
+Options -Indexes -MultiViews
+RewriteEngine On
+RewriteBase /pss/
+
+# Configuration/internal helpers are not public URL routes.
+RewriteRule ^config(?:/|$) - [F,L,NC]
+RewriteRule ^(?:sidebar|activity_common|notification_helper)\.php(?:/.*)?$ - [F,L,NC]
+RewriteRule ^uploads/.*\.(?:php[0-9]*|phtml|phar)(?:[./]|$) - [F,L,NC]
+
+# Canonicalise explicit browser requests to publicly routed PHP pages.
+# THE_REQUEST prevents redirecting internal rewrites.
+# Do not redirect POST requests (form data, uploads, API).
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+[^?\s]*\.php[?\s]"
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^(index|login|logout|dashboard|accounts|account-management|account_management|accountmanagement|users|sales-activity|sales_activity|detailaktivitas|sales-pipeline|sales_pipeline|quotation|transaction-request|transaction_request|sales-report|sales_report)\.php$ /pss/$1 [R=302,L]
+
+# Serve existing menu files under their extensionless URLs.
+# The existing-file checks and THE_REQUEST guard prevent rewrite loops.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(index|login|logout|dashboard|accounts|account-management|account_management|accountmanagement|users|sales-activity|sales_activity|detailaktivitas|sales-pipeline|sales_pipeline|quotation|transaction-request|transaction_request|sales-report|sales_report)$ $1.php [L]
+
+# Keep the existing .htaccess in uploads/; do not use this file there.

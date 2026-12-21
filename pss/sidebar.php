@@ -151,7 +151,16 @@ try {
     $aimProfileLoadError = 'Data profil gagal dimuat. Hubungi administrator untuk memeriksa koneksi database.';
 }
 
-$currentPage = basename($_SERVER['PHP_SELF'] ?? '');
+// The browser can use clean URLs or legacy .php URLs.
+$aimRequestPath = parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+$currentPage = basename(rtrim((string)$aimRequestPath, '/'));
+if ($currentPage === '' || $currentPage === 'pss') {
+    $currentPage = basename((string)($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''));
+}
+// Keep the original .php keys for active sidebar and breadcrumb mapping.
+if ($currentPage !== '' && !preg_match('/\.php$/i', $currentPage)) {
+    $currentPage .= '.php';
+}
 $currentRole = strtolower(trim((string) ($_SESSION['role'] ?? '')));
 $currentRole = preg_replace('/[\s_-]+/', '', $currentRole);
 
@@ -180,19 +189,19 @@ if (!function_exists('aim_sidebar_active')) {
 
     <div class="nav-caption">WORKSPACE</div>
     <nav class="navigation" aria-label="Navigasi utama">
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['dashboard.php']) ?>" href="dashboard.php">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['dashboard.php']) ?>" href="/pss/dashboard">
             <span class="nav-icon">
                 <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             </span>
             <span>Dashboard</span>
         </a>
 
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php', 'detailaktivitas.php']) ?>" href="sales-activity.php">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-activity.php', 'sales_activity.php', 'detailaktivitas.php']) ?>" href="/pss/sales-activity">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg></span>
             <span>Sales Activity</span>
         </a>
 
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['accounts.php', 'account-management.php', 'account_management.php', 'accountmanagement.php']) ?>" href="accounts.php">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['accounts.php', 'account-management.php', 'account_management.php', 'accountmanagement.php']) ?>" href="/pss/accounts">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4"/></svg></span>
             <span>Account Management</span>
         </a>
@@ -221,7 +230,7 @@ if (!function_exists('aim_sidebar_active')) {
         </a>
 
         <?php if ($isSidebarAdmin): ?>
-            <a class="nav-link<?= aim_sidebar_active($currentPage, ['users.php']) ?>" href="users.php">
+            <a class="nav-link<?= aim_sidebar_active($currentPage, ['users.php']) ?>" href="/pss/users">
                 <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 8h5M18.5 5.5v5M17 15h4"/></svg></span>
                 <span>User Management</span>
             </a>
@@ -237,7 +246,7 @@ if (!function_exists('aim_sidebar_active')) {
             </div>
         </div>
 
-        <a class="logout-link" href="logout.php" onclick="return confirm('Apakah Anda yakin ingin keluar?')">
+        <a class="logout-link" href="/pss/logout" onclick="return confirm('Apakah Anda yakin ingin keluar?')">
             <span class="logout-icon">↪</span> Logout
         </a>
 
