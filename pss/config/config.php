@@ -22,9 +22,9 @@ if (
 // ==========================================
 
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'u429834259_asiatekpss');
-define('DB_USER', 'u429834259_asiatekpss');
-define('DB_PASS', 'Asiatekpss22');
+define('DB_NAME', 'u475225363_asiatekcrm');
+define('DB_USER', 'u475225363_asiatekcrm');
+define('DB_PASS', 'Asiatek225^^');
 
 // ==========================================
 // APPLICATION CONFIGURATION
