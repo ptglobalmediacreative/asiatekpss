@@ -218,7 +218,7 @@ if (!function_exists('aim_sidebar_active')) {
 
         <a class="nav-link<?= aim_sidebar_active($currentPage, ['transaction-request.php', 'transaction_request.php']) ?>" href="#">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5M8 17h3"/></svg></span>
-            <span>Transaction Request</span>
+            <span>Sales Order</span>
         </a>
     </nav>
 
