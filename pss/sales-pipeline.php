@@ -86,7 +86,7 @@ $pipelineTotal = count($pipelineRows);
     <link rel="stylesheet" href="css/dashboard.css">
     <link rel="stylesheet" href="css/sidebar.css">
     <link rel="stylesheet" href="css/account-management.css">
-    <link rel="stylesheet" href="css/sales-pipeline.css?v=1.0">
+    <link rel="stylesheet" href="css/sales-pipeline.css?v=1.1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -161,6 +161,7 @@ $pipelineTotal = count($pipelineRows);
                             <col class="sp-col-ref">
                             <col class="sp-col-ref">
                             <col class="sp-col-stage">
+                            <col class="sp-col-sales">
                         </colgroup>
                         <thead>
                             <tr>
@@ -171,6 +172,7 @@ $pipelineTotal = count($pipelineRows);
                                 <th scope="col">Quotation Number</th>
                                 <th scope="col">SO Number</th>
                                 <th scope="col">Jenis Prospek</th>
+                                <th scope="col">Nama Sales</th>
                             </tr>
                         </thead>
                         <tbody id="spRows">
@@ -182,7 +184,9 @@ $pipelineTotal = count($pipelineRows);
                                 $quote = pipelineText($row['pipeline_quotation_number'] ?? null);
                                 $so = pipelineText($row['pipeline_so_number'] ?? null);
                                 $month = substr((string)($row['created_at'] ?? ''), 0, 7);
-                                $searchable = implode(' ', [$row['activity_number'] ?? '', $company, $sector, $row['customer_type'] ?? '', $quote, $so, $stage, $row['sales_name'] ?? '']);
+                                $salesId = (int)($row['sales_id'] ?? 0);
+                                $salesName = $pipelineSales[$salesId] ?? pipelineText($row['sales_name'] ?? null);
+                                $searchable = implode(' ', [$row['activity_number'] ?? '', $company, $sector, $row['customer_type'] ?? '', $quote, $so, $stage, $salesName]);
                                 ?>
                                 <tr data-sp-row data-month="<?= act_h($month) ?>" data-stage="<?= act_h($stage) ?>" data-sales="<?= (int)($row['sales_id'] ?? 0) ?>" data-search="<?= act_h($searchable) ?>">
                                     <td>
@@ -194,10 +198,11 @@ $pipelineTotal = count($pipelineRows);
                                     <td class="sp-ref <?= $quote === '—' ? 'sp-missing' : '' ?>"><?= act_h($quote) ?></td>
                                     <td class="sp-ref <?= $so === '—' ? 'sp-missing' : '' ?>"><?= act_h($so) ?></td>
                                     <td class="sp-stage-cell"><span class="sp-stage <?= act_h($pipelineClasses[$stage] ?? 'unknown') ?>"><?= act_h(pipelineText($stage)) ?></span></td>
+                                    <td class="sp-sales-name"><?= act_h($salesName) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             <tr id="spEmpty" <?= $pipelineRows ? 'hidden' : '' ?>>
-                                <td colspan="7" class="sp-empty">
+                                <td colspan="8" class="sp-empty">
                                     <span class="sp-empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l4-4 3 2 4-6"/></svg></span>
                                     <strong id="spEmptyTitle"><?= $pipelineError ? 'Data belum dapat dimuat' : 'Belum ada Sales Activity' ?></strong>
                                     <span id="spEmptyText"><?= $pipelineError ? 'Periksa database lalu muat ulang halaman.' : 'Sales Activity yang Anda miliki akan muncul otomatis di sini.' ?></span>

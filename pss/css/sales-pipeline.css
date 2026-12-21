@@ -374,7 +374,7 @@
 }
 .sp-page .sp-table {
   width: 100%;
-  min-width: 1175px;
+  min-width: 1335px;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -396,6 +396,9 @@
 }
 .sp-page .sp-col-stage {
   width: 147px;
+}
+.sp-page .sp-col-sales {
+  width: 160px;
 }
 .sp-page .sp-table :is(th, td) {
   padding: 12px;
@@ -433,9 +436,14 @@
 .sp-page .sp-table tbody tr:last-child td {
   border-bottom: 0;
 }
-.sp-page .sp-table th:nth-child(n + 4),
-.sp-page .sp-table td:nth-child(n + 4) {
+.sp-page .sp-table th:nth-child(n + 4):nth-child(-n + 7),
+.sp-page .sp-table td:nth-child(n + 4):nth-child(-n + 7) {
   text-align: center;
+}
+.sp-page .sp-sales-name {
+  font-weight: 600;
+  color: var(--sp-ink);
+  overflow-wrap: anywhere;
 }
 .sp-page .sp-company {
   font-weight: 650;
