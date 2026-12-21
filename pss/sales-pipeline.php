@@ -172,7 +172,7 @@ $pipelineTotal = count($pipelineRows);
                                 <th scope="col">Quotation Number</th>
                                 <th scope="col">SO Number</th>
                                 <th scope="col">Jenis Prospek</th>
-                                <th scope="col">Nama Sales</th>
+                                <th scope="col">Sales</th>
                             </tr>
                         </thead>
                         <tbody id="spRows">
