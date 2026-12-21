@@ -1,153 +1,700 @@
 <?php
-require __DIR__.'/activity_common.php';
+require __DIR__ . '/activity_common.php';
 date_default_timezone_set('Asia/Jakarta');
-$id=(int)($_GET['id']??0);
-$q=$pdo->prepare($base.' WHERE s.id=? AND '.$visibility);$q->execute([$id]);$r=$q->fetch();
-if(!$r){http_response_code(404);exit('Aktivitas tidak ditemukan atau akses ditolak.');}
-$q=$pdo->prepare('SELECT pic_phone FROM accounts WHERE id=?');$q->execute([$r['account_id']]);$mobile=$q->fetchColumn();
-$types=['Perkenalan','Visit/Meeting','Prospecting','Negosiasi','Kontrak','Delivery Order','After Sales'];
-$canWrite=$all || (int)$r['sales_id']===$uid || in_array((int)$r['sales_id'],$visible,true);
-$err='';$success=$_SESSION['activity_log_flash']??'';unset($_SESSION['activity_log_flash']);
-function logval($key){return trim((string)($_POST[$key]??''));}
-function logdate($v){if($v==='')return null;$d=DateTimeImmutable::createFromFormat('!Y-m-d',$v);if(!$d||$d->format('Y-m-d')!==$v)throw new InvalidArgumentException('Tanggal tidak valid.');return $v;}
-if($_SERVER['REQUEST_METHOD']==='POST'){
- try{
- if(!$canWrite || !hash_equals($_SESSION['csrf_activity'],logval('csrf')))throw new InvalidArgumentException('Akses atau sesi tidak valid.');
- $action=logval('action');$logId=(int)($_POST['log_id']??0);$now=date('Y-m-d H:i:s');
- $pdo->beginTransaction();
- $lock=$pdo->prepare('SELECT s.id FROM sales_activities s WHERE s.id=? AND '.$visibility.' FOR UPDATE');$lock->execute([$id]);if(!$lock->fetchColumn())throw new InvalidArgumentException('Aktivitas tidak tersedia.');
- if($action==='add'){
- $subject=logval('subject');$type=logval('activity_type');$time=logval('activity_time');$location=logval('location');$pic=logval('contact_person');$position=logval('contact_position');
- if(!$subject||!$location||!$pic||$position===''||strlen($position)>255||!in_array($type,$types,true)||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$time))throw new InvalidArgumentException('Lengkapi semua kolom wajib.');
- $pdo->prepare('INSERT INTO sales_activity_logs(activity_id,sales_id,created_at,subject,activity_type,activity_time,location,contact_person,contact_position,description,due_date) VALUES(?,?,?,?,?,?,?,?,?,?,?)')->execute([$id,$uid,$now,$subject,$type,$time,$location,$pic,$position,logval('description'),logdate(logval('due_date'))]);
- }elseif($action==='complete'){
- $stmt=$pdo->prepare("UPDATE sales_activity_logs SET status='Complete',result=?,customer_needs=?,competitor_info=?,next_action=?,followup_deadline=?,completed_at=? WHERE id=? AND activity_id=? AND status<>'Complete'");
- $stmt->execute([logval('result'),logval('customer_needs'),logval('competitor_info'),logval('next_action'),logdate(logval('followup_deadline')),$now,$logId,$id]);if(!$stmt->rowCount())throw new InvalidArgumentException('Aktivitas tidak ditemukan atau sudah Complete.');
- }elseif($action==='delete' && $delete){$stmt=$pdo->prepare('DELETE FROM sales_activity_logs WHERE id=? AND activity_id=?');$stmt->execute([$logId,$id]);if(!$stmt->rowCount())throw new InvalidArgumentException('Aktivitas tidak ditemukan.');}
- else throw new InvalidArgumentException('Aksi tidak diizinkan.');
- $pdo->prepare('UPDATE sales_activities SET last_activity=COALESCE((SELECT MAX(COALESCE(completed_at,created_at)) FROM sales_activity_logs WHERE activity_id=?),created_at) WHERE id=?')->execute([$id,$id]);
- $pdo->commit();$_SESSION['activity_log_flash']='Aktivitas berhasil diproses.';header('Location: detailaktivitas.php?id='.$id);exit;
- }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();error_log('Activity log: '.$e->getMessage());$err=$e instanceof InvalidArgumentException?$e->getMessage():'Gagal memproses aktivitas. Periksa migration dan PHP error log.';}
+
+$id = (int) ($_GET['id'] ?? 0);
+$q = $pdo->prepare($base . ' WHERE s.id=? AND ' . $visibility);
+$q->execute([$id]);
+$r = $q->fetch();
+if (!$r) {
+    http_response_code(404);
+    exit('Aktivitas tidak ditemukan atau akses ditolak.');
 }
-$logs=[];try{$q=$pdo->prepare("SELECT l.*, COALESCE(NULLIF(u.full_name,''),u.username) AS sales_name FROM sales_activity_logs l LEFT JOIN users u ON u.id=l.sales_id WHERE l.activity_id=? ORDER BY l.created_at DESC,l.id DESC");$q->execute([$id]);$logs=$q->fetchAll();foreach($logs as &$log){$log['status']=$log['status']==='Complete'?'Complete':(!empty($log['due_date']) && $log['due_date']<date('Y-m-d')?'Overdue':'Pending');}unset($log);}catch(Throwable $e){$err='Tabel riwayat belum dapat dimuat. Jalankan activity_logs.sql.';error_log($e->getMessage());}
-function logfmt($v,$format='d-m-Y H:i'){return $v?date($format,strtotime($v)):'—';}
-function loghidden($action,$id=0){?><input type="hidden" name="csrf" value="<?=act_h($_SESSION['csrf_activity'])?>"><input type="hidden" name="action" value="<?=act_h($action)?>"><input type="hidden" name="log_id" value="<?=$id?>"><?php }
-act_head('Detail Aktivitas'); ?>
+
+$q = $pdo->prepare('SELECT pic_phone FROM accounts WHERE id=?');
+$q->execute([$r['account_id']]);
+$mobile = $q->fetchColumn();
+$types = ['Perkenalan', 'Visit/Meeting', 'Prospecting', 'Negosiasi', 'Kontrak', 'Delivery Order', 'After Sales'];
+$canWrite = $all || (int) $r['sales_id'] === $uid || in_array((int) $r['sales_id'], $visible, true);
+$err = '';
+$success = $_SESSION['activity_log_flash'] ?? '';
+unset($_SESSION['activity_log_flash']);
+$retryAction = '';
+$retryId = 0;
+
+function logval($key) {
+    return is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
+}
+function logdate($v) {
+    if ($v === '') return null;
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $v);
+    if (!$d || $d->format('Y-m-d') !== $v) {
+        throw new InvalidArgumentException('Tanggal tidak valid.');
+    }
+    return $v;
+}
+function logfmt($v, $format = 'd-m-Y H:i') {
+    return $v ? date($format, strtotime($v)) : '—';
+}
+function logtext($value) {
+    return act_h($value === null || $value === '' ? '—' : (string) $value);
+}
+function loghidden($action, $id = 0) {
+    ?>
+    <input type="hidden" name="csrf" value="<?= act_h($_SESSION['csrf_activity']) ?>">
+    <input type="hidden" name="action" value="<?= act_h($action) ?>">
+    <input type="hidden" name="log_id" value="<?= (int) $id ?>">
+    <?php
+}
+function adBytes($bytes) {
+    return $bytes >= 1048576 ? number_format($bytes / 1048576, 1, ',', '.') . ' MB' :
+        max(1, ceil($bytes / 1024)) . ' KB';
+}
+function adMimeTypes() {
+    return [
+        'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'],
+        'png' => ['image/png'], 'webp' => ['image/webp'],
+        'pdf' => ['application/pdf'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation']
+    ];
+}
+
+/* Validate uploaded files before opening the database transaction.
+   Office Open XML containers are checked without extracting archive contents. */
+function adValidateUploads() {
+    if (!isset($_FILES['result_files'])) return [];
+    $f = $_FILES['result_files'];
+    if (!is_array($f['name'] ?? null)) {
+        throw new InvalidArgumentException('Format unggahan tidak valid.');
+    }
+    $files = [];
+    $total = 0;
+    $allowed = adMimeTypes();
+    foreach ($f['name'] as $i => $rawName) {
+        $error = $f['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+        if ($error === UPLOAD_ERR_NO_FILE) continue;
+        if ($error !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException('Upload gagal. Periksa ukuran file dan batas upload pada hosting.');
+        }
+        if (count($files) >= 3) {
+            throw new InvalidArgumentException('Maksimal 3 lampiran per aktivitas.');
+        }
+        $tmp = $f['tmp_name'][$i] ?? '';
+        if (!is_string($rawName) || !is_string($tmp) || !is_uploaded_file($tmp)) {
+            throw new InvalidArgumentException('File unggahan tidak valid.');
+        }
+        $size = filesize($tmp);
+        if ($size === false || $size < 1 || $size > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException('Setiap lampiran maksimal 5 MB dan tidak boleh kosong.');
+        }
+        $total += $size;
+        if ($total > 12 * 1024 * 1024) {
+            throw new InvalidArgumentException('Total ukuran lampiran maksimal 12 MB.');
+        }
+        $name = basename(str_replace('\\', '/', $rawName));
+        $name = preg_replace('/[\x00-\x1F\x7F]/', '', $name);
+        if (!$name || strlen($name) > 240 || !preg_match('//u', $name)) {
+            throw new InvalidArgumentException('Nama file tidak valid atau terlalu panjang. Silakan ubah nama file.');
+        }
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (!isset($allowed[$ext])) {
+            throw new InvalidArgumentException('Gunakan JPG, PNG, WEBP, PDF, DOCX, XLSX atau PPTX.');
+        }
+        if (!class_exists('finfo')) throw new InvalidArgumentException('Ekstensi PHP fileinfo belum aktif.');
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+
+        $officeParts = ['docx' => 'word/document.xml', 'xlsx' => 'xl/workbook.xml', 'pptx' => 'ppt/presentation.xml'];
+        if (isset($officeParts[$ext])) {
+            if (!class_exists('ZipArchive')) {
+                throw new InvalidArgumentException('Aktifkan ekstensi PHP zip untuk mengunggah dokumen Office.');
+            }
+            if (!in_array($mime, array_merge($allowed[$ext], ['application/zip', 'application/x-zip-compressed']), true)) {
+                throw new InvalidArgumentException('Isi dokumen tidak sesuai dengan tipe file.');
+            }
+            $zip = new ZipArchive();
+            if ($zip->open($tmp) !== true) {
+                throw new InvalidArgumentException('Dokumen Office tidak valid.');
+            }
+            $valid = $zip->locateName('[Content_Types].xml') !== false
+                && $zip->locateName($officeParts[$ext]) !== false;
+            // Reject embedded VBA projects in files advertised as non-macro documents.
+            for ($n = 0; $valid && $n < $zip->numFiles; $n++) {
+                if (preg_match('~(?:^|/)vbaProject\.bin$~i', (string) $zip->getNameIndex($n))) $valid = false;
+            }
+            $zip->close();
+            if (!$valid) throw new InvalidArgumentException('Dokumen Office tidak sesuai format atau mengandung macro.');
+            $mime = $allowed[$ext][0];
+        } elseif (!in_array($mime, $allowed[$ext], true)) {
+            throw new InvalidArgumentException('Isi file tidak sesuai dengan tipe yang diizinkan.');
+        } elseif (strpos($mime, 'image/') === 0) {
+            $img = @getimagesize($tmp);
+            if (!$img || ($img['mime'] ?? '') !== $mime) {
+                throw new InvalidArgumentException('File foto tidak valid.');
+            }
+        }
+        $files[] = ['name' => $name, 'mime' => $mime, 'size' => $size, 'tmp' => $tmp];
+    }
+    return $files;
+}
+
+/* Lampiran tidak memiliki URL publik. Setiap download memeriksa hak akses
+   aktivitas induk di atas dan relasi lampiran dengan aktivitas yang diminta. */
+if (isset($_GET['attachment'])) {
+    $aid = (int) $_GET['attachment'];
+    try {
+        $q = $pdo->prepare('SELECT a.file_name,a.file_size,a.mime_type,a.file_content
+            FROM sales_activity_attachments a
+            INNER JOIN sales_activity_logs l ON l.id=a.log_id
+            WHERE a.id=? AND l.activity_id=?');
+        $q->execute([$aid, $id]);
+        $file = $q->fetch();
+        if (!$file) { http_response_code(404); exit('Lampiran tidak ditemukan.'); }
+        $filename = $file['file_name'];
+        $fallback = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) ?: 'lampiran';
+        session_write_close();
+        header('Content-Type: application/octet-stream');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        header('Content-Disposition: attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
+        header('Content-Length: ' . (int) $file['file_size']);
+        echo $file['file_content'];
+        exit;
+    } catch (Throwable $e) {
+        error_log('Activity attachment download: ' . $e->getMessage());
+        http_response_code(500);
+        exit('Lampiran tidak dapat diunduh.');
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        if (!$_POST && !empty($_SERVER['CONTENT_LENGTH'])) {
+            throw new InvalidArgumentException('Ukuran permintaan terlalu besar. Periksa batas post_max_size hosting, lalu coba lagi.');
+        }
+        if (!$canWrite || !hash_equals($_SESSION['csrf_activity'], logval('csrf'))) {
+            throw new InvalidArgumentException('Akses atau sesi tidak valid.');
+        }
+        $action = logval('action');
+        $logId = (int) ($_POST['log_id'] ?? 0);
+        $retryAction = $action;
+        $retryId = $logId;
+        $now = date('Y-m-d H:i:s');
+        $uploads = $action === 'complete' ? adValidateUploads() : [];
+
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT s.id FROM sales_activities s WHERE s.id=? AND ' . $visibility . ' FOR UPDATE');
+        $lock->execute([$id]);
+        if (!$lock->fetchColumn()) throw new InvalidArgumentException('Aktivitas tidak tersedia.');
+        if ($action === 'add') {
+            $subject = logval('subject');
+            $type = logval('activity_type');
+            $time = logval('activity_time');
+            $location = logval('location');
+            $pic = logval('contact_person');
+            $position = logval('contact_position');
+            foreach ([$subject, $location, $pic, $position] as $field) {
+                if ($field === '' || (function_exists('mb_strlen') ? mb_strlen($field, 'UTF-8') : strlen($field)) > 255) {
+                    throw new InvalidArgumentException('Lengkapi semua kolom wajib (maksimal 255 karakter).');
+                }
+            }
+            if (!in_array($type, $types, true) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $time)) {
+                throw new InvalidArgumentException('Jenis aktivitas atau waktu tidak valid.');
+            }
+            $pdo->prepare('INSERT INTO sales_activity_logs
+                (activity_id,sales_id,created_at,subject,activity_type,activity_time,location,contact_person,contact_position,description,due_date)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                $id, $uid, $now, $subject, $type, $time, $location, $pic, $position,
+                logval('description'), logdate(logval('due_date'))
+            ]);
+            $flash = 'Aktivitas berhasil ditambahkan.';
+        } elseif ($action === 'complete') {
+            $stmt = $pdo->prepare("UPDATE sales_activity_logs
+                SET status='Complete',result=?,customer_needs=?,competitor_info=?,next_action=?,followup_deadline=?,completed_at=?
+                WHERE id=? AND activity_id=? AND status<>'Complete'");
+            $stmt->execute([
+                logval('result'), logval('customer_needs'), logval('competitor_info'),
+                logval('next_action'), logdate(logval('followup_deadline')), $now, $logId, $id
+            ]);
+            if (!$stmt->rowCount()) throw new InvalidArgumentException('Aktivitas tidak ditemukan atau sudah Complete.');
+            if ($uploads) {
+                $insert = $pdo->prepare('INSERT INTO sales_activity_attachments
+                    (log_id,file_name,mime_type,file_size,file_content,uploaded_by,uploaded_at)
+                    VALUES (?,?,?,?,?,?,?)');
+                foreach ($uploads as $file) {
+                    $data = file_get_contents($file['tmp']);
+                    if ($data === false || strlen($data) !== $file['size']) {
+                        throw new InvalidArgumentException('Lampiran tidak dapat dibaca. Silakan unggah ulang.');
+                    }
+                    $insert->bindValue(1, $logId, PDO::PARAM_INT);
+                    $insert->bindValue(2, $file['name'], PDO::PARAM_STR);
+                    $insert->bindValue(3, $file['mime'], PDO::PARAM_STR);
+                    $insert->bindValue(4, $file['size'], PDO::PARAM_INT);
+                    $insert->bindValue(5, $data, PDO::PARAM_LOB);
+                    $insert->bindValue(6, $uid, PDO::PARAM_INT);
+                    $insert->bindValue(7, $now, PDO::PARAM_STR);
+                    $insert->execute();
+                    unset($data);
+                }
+            }
+            $flash = 'Aktivitas berhasil di-complete' . ($uploads ? ' dengan ' . count($uploads) . ' lampiran.' : '.');
+        } elseif ($action === 'delete' && $delete) {
+            // ON DELETE CASCADE pada tabel attachment ikut membersihkan lampiran.
+            $stmt = $pdo->prepare('DELETE FROM sales_activity_logs WHERE id=? AND activity_id=?');
+            $stmt->execute([$logId, $id]);
+            if (!$stmt->rowCount()) throw new InvalidArgumentException('Aktivitas tidak ditemukan.');
+            $flash = 'Aktivitas berhasil dihapus.';
+        } else {
+            throw new InvalidArgumentException('Aksi tidak diizinkan.');
+        }
+        $pdo->prepare('UPDATE sales_activities SET last_activity=COALESCE(
+            (SELECT MAX(COALESCE(completed_at,created_at)) FROM sales_activity_logs WHERE activity_id=?),created_at)
+            WHERE id=?')->execute([$id, $id]);
+        $pdo->commit();
+        $_SESSION['activity_log_flash'] = $flash;
+        header('Location: detailaktivitas.php?id=' . $id);
+        exit;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('Activity log: ' . $e->getMessage());
+        $err = $e instanceof InvalidArgumentException ? $e->getMessage() :
+            'Gagal menyimpan aktivitas. Periksa migrasi SQL, batas ukuran upload dan pengaturan database.';
+    }
+}
+
+$logs = [];
+$attachments = [];
+$attachmentsReady = true;
+$logsReady = true;
+$summary = ['Pending' => 0, 'Overdue' => 0, 'Complete' => 0];
+try {
+    $q = $pdo->prepare("SELECT l.*, COALESCE(NULLIF(u.full_name,''),u.username) AS sales_name
+        FROM sales_activity_logs l LEFT JOIN users u ON u.id=l.sales_id
+        WHERE l.activity_id=? ORDER BY l.created_at DESC,l.id DESC");
+    $q->execute([$id]);
+    $logs = $q->fetchAll();
+    foreach ($logs as &$log) {
+        $log['status'] = $log['status'] === 'Complete' ? 'Complete' :
+            (!empty($log['due_date']) && $log['due_date'] < date('Y-m-d') ? 'Overdue' : 'Pending');
+        $summary[$log['status']]++;
+    }
+    unset($log);
+} catch (Throwable $e) {
+    $logsReady = false;
+    $err = 'Tabel riwayat belum dapat dimuat. Periksa migrasi sales_activity_logs.';
+    error_log($e->getMessage());
+}
+try {
+    // Ambil metadata saja agar daftar aktivitas tetap ringan; BLOB hanya dibaca saat download.
+    $q = $pdo->prepare('SELECT a.id,a.log_id,a.file_name,a.mime_type,a.file_size
+        FROM sales_activity_attachments a JOIN sales_activity_logs l ON l.id=a.log_id
+        WHERE l.activity_id=? ORDER BY a.id');
+    $q->execute([$id]);
+    foreach ($q->fetchAll() as $file) $attachments[(int) $file['log_id']][] = $file;
+} catch (Throwable $e) {
+    $attachmentsReady = false;
+    error_log('Activity attachment metadata: ' . $e->getMessage());
+}
+
+function adRetry($action, $logId, $field) {
+    global $retryAction, $retryId;
+    return $retryAction === $action && $retryId === (int) $logId ? act_h(logval($field)) : '';
+}
+function adIcon($kind) {
+    $paths = [
+        'back' => '<path d="m12 19-7-7 7-7M5 12h14"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'eye' => '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+        'check' => '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+        'trash' => '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
+        'clip' => '<path d="m21.4 11.6-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+        'upload' => '<path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+        'download' => '<path d="M12 3v13m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+        'file' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 0v6h6M8 13h8m-8 4h8"/>',
+        'image' => '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/>',
+        'close' => '<path d="m6 6 12 12M18 6 6 18"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'alert' => '<path d="M12 8v5m0 4h.01M10.3 3.7 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/>',
+        'list' => '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/>'
+    ];
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' . ($paths[$kind] ?? '') . '</svg>';
+}
+act_head('Detail Aktivitas');
+?>
 <style>
-
-.ad-card{margin-bottom:20px;padding:22px!important;border:1px solid #e7e3da;border-radius:14px;box-shadow:0 4px 18px #29272508;background:#fff}
-.ad-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}.ad-head h2{font-size:17px;font-weight:750;margin:0;color:#292725}.ad-muted{color:#727780;font-size:12px;margin:5px 0 0}
-.ad-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ad-info .um-detail-item{border:1px solid #e9e5dc;border-radius:9px;padding:15px 16px;background:#faf9f6;min-width:0;gap:7px}.ad-info .um-detail-item:first-child{grid-column:1/-1;background:#292725;border-color:#292725;padding:18px}.ad-info .um-detail-item:first-child span{color:#d8cba9}.ad-info .um-detail-item:first-child strong{color:#f0ce76;font-size:19px;letter-spacing:.3px}.ad-info .um-detail-item span,.ad-dialog .um-detail-item span{font-size:11px;color:#77736c;font-weight:600}.ad-info .um-detail-item strong,.ad-dialog .um-detail-item strong{font-size:13px;color:#292725;overflow-wrap:anywhere}
-.ad-card .um-table-wrap{border-radius:9px;border:1px solid #e7e3da;overflow:auto}.ad-table{min-width:1300px;width:100%}.ad-table th{padding:13px 12px;height:auto;font-size:11px;background:#292725;color:#fff;text-align:left}.ad-table td{padding:12px;height:auto;font-size:12px;vertical-align:middle;line-height:1.5}.ad-table td:nth-child(2),.ad-table td:nth-child(5),.ad-table td:nth-child(6){white-space:normal;min-width:130px;max-width:240px;overflow-wrap:anywhere}.ad-table td:nth-child(2){font-weight:650;color:#292725}.ad-table tbody tr:nth-child(even) td{background:#faf9f6}.ad-table tbody tr:hover td{background:#f8f2e4}.ad-table .um-empty{padding:42px!important;font-size:13px}
-.ad-actions{display:flex;gap:6px;align-items:center;white-space:nowrap}.ad-actions form{margin:0}.ad-actions .um-text-detail{border:1px solid #e1d2ab;border-radius:6px;padding:7px 10px;background:#fffaf0;color:#86641d;font-size:11px;font-weight:650;cursor:pointer}.ad-actions .um-text-detail:hover{background:#f1e4c2}.ad-actions button[onclick*="complete"]{background:#edf8f0;border-color:#c6e5ce;color:#246c40}.ad-actions .delete-text-action{background:#fff5f4;border-color:#f1d0cc;color:#b42318}.ad-status{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#fff2d6;color:#946200;font-size:11px;font-weight:700}.ad-status:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}.ad-status.done{background:#e5f5e9;color:#237447}
-.ad-dialog{border:1px solid #e5e0d6;border-radius:16px;padding:0;width:min(800px,calc(100% - 32px));max-height:90vh;max-height:90dvh;overflow:auto;box-sizing:border-box;background:#fff;color:#292725;box-shadow:0 24px 80px #0005}.ad-dialog::backdrop{background:#17171799;backdrop-filter:blur(3px)}.ad-dialog .ad-head{position:sticky;top:0;z-index:2;background:#292725;color:#fff;padding:19px 24px;margin:0;border-bottom:3px solid #c5a14c}.ad-dialog .ad-head h2{color:#fff;font-size:18px}.ad-dialog .um-close-form{background:#ffffff12;border:1px solid #ffffff35;color:#fff;border-radius:7px;padding:8px 13px;font-size:12px;cursor:pointer}.ad-dialog form{padding:24px;margin:0}.ad-dialog .um-form-grid{gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}.ad-dialog .um-form-grid label{font-size:12px;color:#39352e;align-content:start;min-width:0}.ad-dialog .um-form-grid input,.ad-dialog .um-form-grid select,.ad-dialog .um-form-grid textarea{box-sizing:border-box;width:100%;flex:0 0 100%;font-size:13px;border:1px solid #dedbd4;border-radius:8px;background:#fff;padding:10px 12px;min-height:43px;color:#292725}.ad-dialog .um-form-grid textarea{min-height:100px;resize:vertical}.ad-dialog .um-form-grid input[readonly]{background:#f5f3ef;color:#777}.ad-dialog .um-form-grid :is(input,select,textarea):focus{outline:0;border-color:#b58b2b;box-shadow:0 0 0 3px #b58b2b20}.ad-dialog .um-actions{margin-top:22px;padding-top:18px;border-top:1px solid #e9e5dc}.ad-dialog .um-actions span{font-size:11px}.ad-card .um-primary,.ad-dialog .um-primary{height:auto;min-height:40px;padding:10px 17px;border-radius:8px;font-size:12px;font-weight:700;background:linear-gradient(135deg,#e2c36b,#b58b2b);color:#292725;border:1px solid #b58b2b;cursor:pointer}.ad-dialog>.ad-muted{margin:20px 24px 0;padding:12px 15px;border-radius:8px;background:#faf4e5;color:#76591e;font-weight:650}.ad-dialog .um-detail-grid{margin:24px;gap:10px;border:0;overflow:visible}.ad-dialog .um-detail-item{padding:13px;border:1px solid #e9e5dc;border-radius:8px;background:#faf9f6}.ad-dialog .um-detail-item strong{white-space:pre-wrap;line-height:1.6}.ad-link{display:inline-flex;align-items:center;color:#987121;text-decoration:none;font-weight:650;font-size:12px;margin-bottom:10px}.ad-link:hover{text-decoration:underline}.ad-card button:focus-visible,.ad-dialog button:focus-visible{outline:2px solid #b58b2b;outline-offset:3px}body:has(.ad-dialog[open]){overflow:hidden}
-@media(max-width:850px){.ad-info{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-card{padding:16px!important}}@media(max-width:560px){.ad-info,.ad-dialog .um-form-grid,.ad-dialog .um-detail-grid{grid-template-columns:1fr}.ad-head{flex-wrap:wrap}.ad-dialog .ad-head{padding:16px}.ad-dialog form{padding:16px}.ad-dialog .um-detail-grid{margin:16px}.ad-dialog>.ad-muted{margin:16px 16px 0}.ad-dialog .um-actions{align-items:stretch;flex-direction:column}.ad-info .um-detail-item:first-child strong{font-size:15px}.ad-card .customer-id-badge{display:none}}
-
-.ad-actions{justify-content:center;gap:6px}.ad-actions form{display:inline-flex;margin:0}.ad-actions .ad-icon-action{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;box-sizing:border-box;border:1px solid #e1d2ab;border-radius:7px;background:#fff8e8;color:#9a7425;cursor:pointer;flex-shrink:0}.ad-icon-action svg{width:17px;height:17px;pointer-events:none}.ad-actions .ad-icon-detail:hover{background:#f3e5bd}.ad-actions .ad-icon-complete{background:#edf8f0;border-color:#c6e5ce;color:#237447}.ad-actions .ad-icon-complete:hover{background:#d6efdd}.ad-actions .ad-icon-delete{background:#fff5f4;border-color:#f1d0cc;color:#b42318}.ad-actions .ad-icon-delete:hover{background:#fbe0dc}.ad-table th:last-child,.ad-table td:last-child{text-align:center;width:126px}
-
-.ad-page-heading{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.ad-page-heading h1{margin:0}.ad-page-heading p{margin:6px 0 0}.ad-back{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0;padding:10px 16px;border:1px solid #ded8ca;border-radius:8px;background:#fff;color:#292725;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}.ad-back:hover{background:#faf4e5;border-color:#b58b2b}.ad-back:focus-visible{outline:2px solid #b58b2b;outline-offset:3px}.ad-customer .ad-head{margin-bottom:16px}.ad-identity{display:grid;grid-template-columns:2fr 1fr;gap:20px;background:#292725;border-radius:10px;padding:18px 20px;margin-bottom:18px}.ad-identity>div,.ad-field{display:flex;flex-direction:column;gap:7px;min-width:0}.ad-identity>div+div{border-left:1px solid #ffffff26;padding-left:20px}.ad-identity span{color:#d8cba9;font-size:11px;font-weight:600}.ad-identity strong{color:#f0ce76;font-size:16px;overflow-wrap:anywhere}.ad-identity>div+div strong{color:#fff;font-size:14px}.ad-company-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:1px solid #e7e3da;border-radius:10px;overflow:hidden;background:#fff}.ad-field{grid-column:span 2;padding:17px 18px;border-right:1px solid #e7e3da}.ad-field-company_name{grid-column:span 2}.ad-field-business_sector{border-right:0}.ad-field-pic_name,.ad-field-mobile{grid-column:span 3;border-top:1px solid #e7e3da}.ad-field-mobile{border-right:0}.ad-field span{font-size:11px;color:#77736c;font-weight:600}.ad-field strong{font-size:14px;line-height:1.5;color:#292725;overflow-wrap:anywhere}.ad-table{min-width:1200px}.ad-card{min-width:0}.ad-card .um-table-wrap{max-width:100%}@media(max-width:700px){.ad-company-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-field{grid-column:span 1;border:0;border-top:1px solid #e7e3da}.ad-field-company_name{grid-column:1/-1;border-top:0}.ad-field-business_type,.ad-field-pic_name{border-right:1px solid #e7e3da}.ad-identity{grid-template-columns:1fr;gap:12px}.ad-identity>div+div{border-left:0;border-top:1px solid #ffffff26;padding:12px 0 0}.ad-page-heading{align-items:flex-start}.ad-back{padding:8px 12px}}@media(max-width:380px){.ad-company-grid{grid-template-columns:1fr}.ad-field{grid-column:1/-1;border-right:0}}
-
-/* Vertical customer information */
-.ad-customer .ad-identity{grid-template-columns:1fr;gap:0;margin-bottom:16px}
-.ad-customer .ad-company-grid{display:block;border:1px solid #e7e3da;border-radius:10px;padding:0 18px}
-.ad-customer .ad-company-grid .ad-field{display:grid;grid-template-columns:160px 12px minmax(0,1fr);align-items:start;gap:10px;padding:13px 0;border:0;border-bottom:1px solid #ece9e2;background:transparent}
-.ad-customer .ad-company-grid .ad-field:last-child{border-bottom:0}
-.ad-customer .ad-field span{font-size:13px;line-height:1.5;font-weight:500;color:#686868}
-.ad-customer .ad-field::after{content:':';grid-column:2;grid-row:1;color:#686868;font-size:13px;line-height:1.5}
-.ad-customer .ad-field strong{grid-column:3;grid-row:1;font-size:13px;font-weight:600;line-height:1.5}
-@media(max-width:480px){.ad-customer .ad-company-grid{padding:0 12px}.ad-customer .ad-company-grid .ad-field{grid-template-columns:minmax(90px,40%) 8px minmax(0,1fr);gap:6px}.ad-customer .ad-field span,.ad-customer .ad-field strong{font-size:12px}}
-
-/* Refined detail page: vertical information and readable activity columns */
-.ad-page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
-.ad-card{padding:24px!important;border:1px solid #e4e5e7;border-radius:12px;box-shadow:0 2px 8px #29272508}
-.ad-card .ad-head{padding-bottom:14px;border-bottom:1px solid #ececef;margin-bottom:18px}
-.ad-customer .ad-identity{padding:16px 20px;border-radius:8px;margin-bottom:16px;border-left:4px solid #c9a34e}
-.ad-customer .ad-company-grid{padding:0;border:1px solid #e2e4e7;border-radius:8px;overflow:hidden}
-.ad-customer .ad-company-grid .ad-field{grid-template-columns: minmax(150px,24%) 16px minmax(0,1fr);gap:0;padding:0;border-bottom:1px solid #e5e7eb;align-items:stretch;min-height:48px}
-.ad-customer .ad-field span{display:flex;align-items:center;padding:13px 18px;background:#f5f6f8;color:#4b5058;font-size:13px;font-weight:600;border-right:1px solid #e5e7eb}
-.ad-customer .ad-field::after{display:flex;align-items:center;justify-content:center;color:#777;padding-left:8px}
-.ad-customer .ad-field strong{display:flex;align-items:center;padding:13px 18px 13px 10px;font-size:14px;color:#22262b;font-weight:500;min-width:0;overflow-wrap:anywhere}
-.ad-customer .ad-field-company_name strong{font-weight:700}
-.ad-card .um-table-wrap{border-color:#e2e4e7;scrollbar-width:thin;scrollbar-color:#b9b4a9 #f4f4f4}
-.ad-card .ad-table{table-layout:fixed;border-collapse:separate;border-spacing:0;min-width:1390px;width:100%}
-.ad-card .ad-table th,.ad-card .ad-table td{box-sizing:border-box;padding:13px 12px;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:middle;line-height:1.55}
-.ad-card .ad-table th{font-size:12px;font-weight:650;letter-spacing:0;border-right-color:#494744;border-bottom:2px solid #c5a14c}
-.ad-card .ad-table td{font-size:13px;color:#343840;background:#fff;max-width:none;min-width:0}
-.ad-card .ad-table tbody tr:nth-child(even) td{background:#f7f8fa}
-.ad-card .ad-table tbody tr:hover td{background:#fff9ed}
-.ad-card .ad-table th:last-child,.ad-card .ad-table td:last-child{border-right:0}
-.ad-card .ad-table tbody tr:last-child td{border-bottom:0}
-.ad-card .ad-table :is(th,td):nth-child(1){width:140px}
-.ad-card .ad-table :is(th,td):nth-child(2){width:220px}
-.ad-card .ad-table :is(th,td):nth-child(3){width:135px}
-.ad-card .ad-table :is(th,td):nth-child(4){width:90px;text-align:center}
-.ad-card .ad-table :is(th,td):nth-child(5){width:180px}
-.ad-card .ad-table :is(th,td):nth-child(6){width:165px}
-.ad-card .ad-table :is(th,td):nth-child(7){width:110px;text-align:center}
-.ad-card .ad-table :is(th,td):nth-child(8){width:105px;text-align:center}
-.ad-card .ad-table :is(th,td):nth-child(9){width:125px}
-.ad-card .ad-table :is(th,td):nth-child(10){width:140px;text-align:center}
-.ad-card .ad-table td.um-empty{text-align:center;color:#777}
-.ad-actions{gap:5px;justify-content:center}.ad-actions .ad-icon-action{flex:0 0 34px;width:34px;height:34px}
-.ad-dialog .um-form-grid label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600}.ad-dialog .um-form-grid .um-full{grid-column:1/-1}.ad-dialog .um-form-grid input,.ad-dialog .um-form-grid select,.ad-dialog .um-form-grid textarea{flex:auto;font-weight:400}.ad-dialog .um-detail-item{background:#f7f8fa;border-color:#e2e4e7}
-@media(max-width:600px){.ad-card{padding:14px!important}.ad-customer .ad-company-grid .ad-field{grid-template-columns:minmax(100px,40%) 12px minmax(0,1fr)}.ad-customer .ad-field span,.ad-customer .ad-field strong{padding:11px 9px;font-size:12px}.ad-customer .ad-field::after{padding-left:3px}.ad-page-heading{align-items:flex-start}.ad-dialog .um-form-grid{grid-template-columns:1fr}}
-
-
-/* Form layout — scoped to Add and Complete */
-.ad-dialog.ad-edit[open]{display:flex;flex-direction:column;overflow:hidden;width:min(820px,calc(100% - 32px));max-height:90dvh;margin:auto;border:0;border-radius:14px}
-.ad-edit>.ad-head{position:relative;flex:none;padding:20px 26px;flex-wrap:nowrap}.ad-edit .ad-head h2{font-size:20px}.ad-edit .ad-subtitle{font-size:12px;color:#d6d3ce;margin:5px 0 0;line-height:1.5}
-.ad-edit>form{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0!important;flex:1}.ad-edit .ad-form-body{overflow:auto;min-height:0;padding:24px 26px;background:#f7f8fa;overscroll-behavior:contain}.ad-edit .ad-form-section{background:#fff;border:1px solid #e3e5e8;border-radius:10px;padding:20px;margin:0 0 16px}.ad-edit .ad-form-section:last-child{margin-bottom:0}.ad-edit .ad-section-title{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:14px;font-weight:700;color:#292725}.ad-edit .ad-section-title b{display:grid;place-items:center;background:#f6ecd3;color:#85631d;border-radius:6px;width:28px;height:28px;font-size:12px}.ad-edit .um-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}.ad-edit .um-form-grid label{display:block;font-size:13px;font-weight:600;line-height:1.5;color:#343840}.ad-edit .um-form-grid label em{display:inline;color:#b42318;font-style:normal}.ad-edit .um-form-grid :is(input,select,textarea){display:block;margin-top:7px;width:100%;min-width:0;min-height:44px;border:1px solid #d9dde3;border-radius:7px;background:#fff;font-size:13px;padding:11px 12px}.ad-edit .um-form-grid textarea{min-height:96px;line-height:1.6}.ad-edit .um-form-grid input[readonly]{background:#f0f2f5;color:#626975}.ad-edit .um-form-grid ::placeholder{color:#818895}.ad-edit .ad-subject{background:#fff9eb;border:1px solid #ead9ae;border-left:4px solid #b58b2b;padding:13px 16px;border-radius:8px;margin-bottom:16px;overflow-wrap:anywhere}.ad-edit .ad-subject small{display:block;color:#806a39;margin-bottom:4px}.ad-edit .um-actions{display:flex;flex:none;align-items:center;justify-content:space-between;gap:12px;margin:0!important;padding:16px 26px!important;background:#fff;border-top:1px solid #e3e5e8}.ad-edit .ad-footer-buttons{display:flex;gap:9px;align-items:center}.ad-edit .ad-cancel{border:1px solid #d9dde3;background:#fff;color:#343840;border-radius:8px;padding:10px 16px;min-height:40px;cursor:pointer;font-weight:600}.ad-edit .um-primary{white-space:nowrap}.ad-edit .um-actions span{color:#626975;line-height:1.5}.ad-edit .ad-complete-submit{background:#247347!important;color:#fff!important;border-color:#247347!important}
-@media(max-width:600px){.ad-dialog.ad-edit[open]{width:calc(100% - 20px);max-height:94dvh}.ad-edit>.ad-head,.ad-edit .ad-form-body{padding:16px}.ad-edit .ad-form-section{padding:14px}.ad-edit .um-form-grid{grid-template-columns:1fr;gap:14px}.ad-edit .um-actions{padding:12px 16px!important;align-items:stretch;flex-direction:column}.ad-edit .ad-footer-buttons{justify-content:flex-end}.ad-edit .ad-head h2{font-size:17px}}
-/* Clear section boundaries and accessible field outlines */
-.ad-edit .ad-form-body{background:#f1f3f5}
-.ad-edit .ad-form-section{border:1px solid #aeb5bf;border-radius:9px;padding:20px;box-shadow:0 1px 3px #29272508}
-.ad-edit .ad-section-title{display:block;font-size:15px;font-weight:700;padding:0 0 12px;margin:0 0 18px;border-bottom:1px solid #b9bfc7;color:#292725}
-.ad-edit .um-form-grid :is(input,select,textarea){border:1px solid #929ba8;background:#fff;border-radius:7px;min-height:46px;box-shadow:none;color:#252932}
-.ad-edit .um-form-grid :is(input,select,textarea):hover{border-color:#626d7b}
-.ad-edit .um-form-grid :is(input,select,textarea):focus{border-color:#a47c24;outline:2px solid #b58b2b40;outline-offset:1px;box-shadow:none}
-.ad-edit .um-form-grid input[readonly]{background:#e9edf1;border-color:#aeb5bf;color:#515966}
-.ad-edit .um-form-grid textarea{min-height:108px}
-.ad-edit .um-form-grid ::placeholder{color:#697381;opacity:1}
-.ad-edit .um-actions{border-top:1px solid #aeb5bf}
-.ad-edit .ad-cancel{border-color:#929ba8}
-@media(max-width:600px){.ad-edit .ad-form-section{padding:14px}.ad-edit .ad-section-title{font-size:14px}}
-
-/* Consistent neutral surfaces and clear outlines — detail page only */
-.ad-card{background:#fff;border:1px solid #aeb5bf;border-radius:10px;box-shadow:0 2px 5px #2927250a}
-.ad-card .ad-head{border-bottom:1px solid #b9bfc7;padding-bottom:15px}
-.ad-card .ad-head h2{font-size:16px;color:#252932}
-.ad-back{border-color:#929ba8;background:#fff;color:#252932}
-.ad-customer .ad-identity{background:#f8f5ed;border:1px solid #c9b47d;border-left:4px solid #b58b2b;padding:15px 18px;border-radius:7px}
-.ad-customer .ad-identity span{color:#685b3d;font-size:12px}
-.ad-customer .ad-identity strong{color:#292725;font-size:17px}
-.ad-customer .ad-company-grid{border:1px solid #aeb5bf;border-radius:7px;background:#fff}
-.ad-customer .ad-company-grid .ad-field{border-bottom:1px solid #c7cdd5;min-height:46px;grid-template-columns:minmax(170px,26%) 20px minmax(0,1fr)}
-.ad-customer .ad-field span{background:#edf0f3;border-right:1px solid #b9bfc7;color:#343840;font-weight:600}
-.ad-customer .ad-field strong{color:#252932;background:#fff}
-.ad-customer .ad-field::after{color:#515966;background:#fff;padding-left:0}
-.ad-card .um-table-wrap{border:1px solid #aeb5bf;border-radius:7px}
-.ad-card .ad-table th{background:#292725;color:#fff;border-right-color:#65615b}
-.ad-card .ad-table td{border-right-color:#c7cdd5;border-bottom-color:#c7cdd5}
-.ad-card .ad-table tbody tr:nth-child(even) td{background:#f3f5f7}
-.ad-card .ad-table tbody tr:hover td{background:#f8f4e9}
-.ad-status{border:1px solid #d8bd7c;background:#fff6df;color:#805500;white-space:nowrap}
-.ad-status.done{border-color:#9bc7a9;background:#edf8f0;color:#246c40}
-.ad-actions .ad-icon-detail{border-color:#c9b47d}.ad-actions .ad-icon-complete{border-color:#9bc7a9}.ad-actions .ad-icon-delete{border-color:#d8a6a2}
-/* Read-only detail popup follows the same palette; edit forms unchanged */
-.ad-dialog:not(.ad-edit){border:1px solid #aeb5bf;background:#f1f3f5}
-.ad-dialog:not(.ad-edit) .um-detail-grid{gap:12px}
-.ad-dialog:not(.ad-edit) .um-detail-item{background:#fff;border:1px solid #aeb5bf;border-radius:7px;padding:14px 16px}
-.ad-dialog:not(.ad-edit) .um-detail-item span{color:#515966;font-size:12px;font-weight:600;border-bottom:1px solid #c7cdd5;padding-bottom:7px;margin-bottom:4px}
-.ad-dialog:not(.ad-edit) .um-detail-item strong{color:#252932;font-size:13px}
-@media(max-width:600px){.ad-customer .ad-company-grid .ad-field{grid-template-columns:minmax(100px,40%) 12px minmax(0,1fr)}.ad-customer .ad-identity strong{font-size:14px}}
-
-.ad-status.overdue{background:#fff0ef;color:#b42318;border-color:#d8a6a2}
+/* Detail Aktivitas — independent styles, scoped to this page. */
+.ad-page {
+    --ad-ink:#24272e;--ad-muted:#69707d;--ad-line:#cbd0d8;--ad-soft:#f3f5f7;
+    --ad-dark:#242529;--ad-gold:#a57b25;--ad-gold-light:#f8f0dd;
+    color:var(--ad-ink);min-width:0;font-size:13px;line-height:1.55;
+}
+.ad-page *, .ad-page *::before,.ad-page *::after {box-sizing:border-box}
+.ad-page svg {width:18px;height:18px;flex:none;vertical-align:middle}
+.ad-page h1,.ad-page h2,.ad-page h3,.ad-page p {margin:0}
+.ad-page button,.ad-page input,.ad-page select,.ad-page textarea {font:inherit}
+.ad-page button {cursor:pointer}.ad-page button:disabled,.ad-page input:disabled {cursor:not-allowed;opacity:.65}
+.ad-page :is(button,a,input,select,textarea):focus-visible {outline:2px solid #a57b25;outline-offset:3px}
+.ad-page .ad-page-heading {display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 22px}
+.ad-page .ad-page-heading h1 {font-size:clamp(22px,2.4vw,30px);font-weight:750;letter-spacing:-.6px;color:var(--ad-ink)}
+.ad-page .ad-page-heading p {font-size:13px;color:var(--ad-muted);margin-top:5px}
+.ad-button {display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;min-height:42px;border:1px solid #aeb5bf;border-radius:8px;background:#fff;color:var(--ad-ink);font-weight:650!important;text-decoration:none;white-space:nowrap;line-height:1.3}
+.ad-button:hover {background:#f2f4f7;border-color:#808894}.ad-button.ad-primary{background:#e3bf6b;color:#29251c;border-color:#c7a04c}
+.ad-button.ad-primary:hover{background:#d9ad4d;border-color:#af842e}.ad-button.ad-green{background:#247448;color:white;border-color:#247448}
+.ad-button.ad-green:hover{background:#185e38}.ad-button.ad-danger {color:#b42318}
+.ad-card {background:#fff;border:1px solid var(--ad-line);border-radius:13px;margin-bottom:20px;box-shadow:0 2px 6px #1f29370a;min-width:0;overflow:hidden}
+.ad-card-header {display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid #dce0e6}
+.ad-card-header h2 {font-size:16px;font-weight:750;color:var(--ad-ink)}
+.ad-card-header p {font-size:12px;color:var(--ad-muted);margin-top:3px}
+.ad-customer-body {padding:20px 24px 24px}
+.ad-identity {display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ad-dark);border:1px solid #3c3b36;border-left:4px solid #d5af55;border-radius:9px;padding:16px 20px;margin-bottom:18px}
+.ad-identity span {display:block;color:#d9d1be;font-size:11px;font-weight:600;margin-bottom:5px}
+.ad-identity strong {color:#f5d78d;font-size:clamp(15px,2vw,19px);letter-spacing:.2px;overflow-wrap:anywhere}
+.ad-identity svg {color:#e1bc64;width:25px;height:25px}
+.ad-company-grid {margin:0;padding:0;border:1px solid var(--ad-line);border-radius:9px;overflow:hidden}
+.ad-field {display:grid;grid-template-columns:minmax(150px,25%) minmax(0,1fr);min-height:48px;border-bottom:1px solid var(--ad-line);margin:0}
+.ad-field:last-child {border-bottom:0}
+.ad-field dt,.ad-field dd {display:flex;align-items:center;min-width:0;margin:0;padding:12px 16px;overflow-wrap:anywhere}
+.ad-field dt {background:#eef1f4;color:#4a515d;font-weight:650;border-right:1px solid var(--ad-line)}
+.ad-field dd {background:white;color:#24272e;font-weight:500}
+.ad-field:first-child dd {font-size:14px;font-weight:750}
+.ad-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.ad-stat {display:flex;align-items:center;gap:12px;border:1px solid var(--ad-line);border-radius:11px;background:#fff;padding:16px;min-width:0}
+.ad-stat-icon {width:40px;height:40px;display:grid;place-items:center;background:#edf0f3;color:#495564;border-radius:9px;flex:none}
+.ad-stat.pending .ad-stat-icon {background:#fff0d1;color:#91600b}.ad-stat.overdue .ad-stat-icon {background:#fde9e7;color:#b42318}.ad-stat.complete .ad-stat-icon {background:#e5f4eb;color:#237447}
+.ad-stat span {display:block;font-size:12px;color:var(--ad-muted);font-weight:600}
+.ad-stat strong {display:block;font-size:23px;line-height:1.15;margin-top:3px;font-weight:750;font-variant-numeric:tabular-nums}
+.ad-table-scroll {overflow:auto;max-width:100%;scrollbar-width:thin;scrollbar-color:#b4b9c2 #eef1f4}
+.ad-table {border-collapse:separate;border-spacing:0;min-width:1360px;width:100%;table-layout:fixed;color:var(--ad-ink)}
+.ad-table th,.ad-table td {padding:12px 13px;vertical-align:middle;text-align:left;line-height:1.5;white-space:normal;overflow-wrap:anywhere;border-right:1px solid #d9dde3;border-bottom:1px solid #d9dde3}
+.ad-table th {background:var(--ad-dark);color:#fff;font-size:12px;font-weight:650;border-right-color:#45464c;border-bottom:2px solid #d3ad54}
+.ad-table td {font-size:13px;background:#fff}
+.ad-table tr:nth-child(even) td {background:#f5f7f9}.ad-table tbody tr:hover td{background:#fdf7eb}
+.ad-table tr:last-child td {border-bottom:none}.ad-table :is(th,td):last-child {border-right:0;text-align:center}
+.ad-table :is(th,td):nth-child(1) {width:140px}.ad-table :is(th,td):nth-child(2) {width:210px}.ad-table :is(th,td):nth-child(3) {width:135px}.ad-table :is(th,td):nth-child(4) {width:85px;text-align:center}
+.ad-table :is(th,td):nth-child(5) {width:165px}.ad-table :is(th,td):nth-child(6) {width:160px}.ad-table :is(th,td):nth-child(7) {width:112px;text-align:center}.ad-table :is(th,td):nth-child(8) {width:108px;text-align:center}.ad-table :is(th,td):nth-child(9) {width:125px}.ad-table :is(th,td):nth-child(10) {width:125px}
+.ad-table td:nth-child(2) {font-weight:650}.ad-secondary{display:block;font-size:11px;font-weight:500;color:var(--ad-muted);margin-top:3px}
+.ad-table .ad-paper-note{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:#77705e;font-size:11px;font-weight:600}
+.ad-paper-note svg{width:13px;height:13px}
+.ad-table .ad-empty {text-align:center;padding:48px 20px;color:var(--ad-muted);font-size:14px}
+.ad-table .ad-empty svg {display:block;margin:0 auto 10px;width:30px;height:30px;color:#a3aab4}
+.ad-table-footer {border-top:1px solid #dce0e6;padding:12px 20px;font-size:12px;color:var(--ad-muted);background:#fff}
+.ad-status {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 9px;font-size:11px;font-weight:700;border:1px solid #d8bd7c;background:#fff3d6;color:#825604;border-radius:30px;white-space:nowrap}
+.ad-status::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.ad-status.complete{background:#e9f6ed;color:#216b43;border-color:#a6d0b4}.ad-status.overdue{background:#fff0ef;color:#ad2a22;border-color:#e4b2ae}
+.ad-actions {display:flex;justify-content:center;align-items:center;gap:5px}
+.ad-actions form {margin:0;display:flex}
+.ad-icon-action{display:inline-grid;place-items:center;width:35px;height:35px;padding:0;border-radius:7px;border:1px solid #c9b47d;background:#fff9ec;color:#926a17;flex:none}
+.ad-icon-action:hover {background:#f2e2ba}.ad-icon-action.ad-complete{border-color:#a6d0b4;background:#edf8f0;color:#217045}
+.ad-icon-action.ad-complete:hover {background:#d9efdf}.ad-icon-action.ad-delete{border-color:#e4b2ae;background:#fff3f2;color:#b42318}
+.ad-icon-action.ad-delete:hover{background:#f8deda}
+.ad-notice {margin-bottom:16px;padding:13px 16px;border-radius:8px;border:1px solid #e0ba76;background:#fff8e7;color:#765008;overflow-wrap:anywhere}
+.ad-notice.error{background:#fff1f0;border-color:#dba9a5;color:#a52a23}.ad-notice.success{background:#ecf8ef;border-color:#9cc8ac;color:#216840}
+.ad-page .ad-dialog {position:fixed;margin:auto;padding:0;border:1px solid #b1b7c0;border-radius:15px;background:var(--ad-soft);color:var(--ad-ink);width:min(840px,calc(100% - 30px));max-height:91vh;max-height:91dvh;box-shadow:0 24px 90px #12131866;overflow:hidden}
+.ad-page .ad-dialog[open] {display:flex;flex-direction:column}
+.ad-dialog::backdrop {background:#17191db3;backdrop-filter:blur(3px)}
+.ad-dialog-header {display:flex;flex:none;gap:14px;align-items:flex-start;justify-content:space-between;background:var(--ad-dark);border-bottom:3px solid #cda74f;color:white;padding:20px 24px}
+.ad-dialog-header h2 {color:white;font-size:20px;font-weight:750;letter-spacing:-.25px}
+.ad-dialog-header p {margin-top:5px;color:#d5d6da;font-size:12px}
+.ad-close {display:grid;place-items:center;width:35px;height:35px;flex:none;background:#ffffff12;border:1px solid #ffffff35;color:white;border-radius:8px;padding:0}
+.ad-close:hover {background:#ffffff25}
+.ad-page .ad-dialog form {margin:0;padding:0;display:flex;flex-direction:column;flex:1;min-height:0}
+.ad-dialog-body {overflow:auto;overscroll-behavior:contain;padding:20px 24px;min-height:0;flex:1}
+.ad-form-section {border:1px solid #b9c0ca;background:#fff;border-radius:10px;padding:19px;margin:0 0 16px;box-shadow:0 1px 3px #29272508}
+.ad-form-section:last-child {margin-bottom:0}
+.ad-form-section h3 {font-size:15px;font-weight:750;color:var(--ad-ink);border-bottom:1px solid #d3d8df;padding-bottom:12px;margin-bottom:17px}
+.ad-form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.ad-form-grid .ad-full {grid-column:1/-1}
+.ad-form-grid label {display:block;font-weight:650;font-size:13px;line-height:1.45;min-width:0}
+.ad-form-grid label em {color:#b42318;font-style:normal}
+.ad-form-grid :is(input,select,textarea) {display:block;width:100%;min-width:0;border:1px solid #929ca9;border-radius:7px;background:#fff;color:var(--ad-ink);font-size:13px;font-weight:400;min-height:44px;padding:10px 12px;margin-top:7px;box-shadow:none}
+.ad-form-grid textarea{min-height:105px;resize:vertical;line-height:1.6}
+.ad-form-grid :is(input,select,textarea):hover {border-color:#657082}
+.ad-form-grid :is(input,select,textarea):focus{border-color:#a57b25;outline:2px solid #cfae5d55;outline-offset:1px}
+.ad-form-grid input[readonly]{background:#edf0f3;color:#56606d;border-color:#b9c0ca}
+.ad-form-grid ::placeholder{color:#767e8a;opacity:1}
+.ad-subject {background:#faf3e2;border:1px solid #d7c090;border-left:4px solid #bc9340;border-radius:8px;padding:13px 15px;margin-bottom:16px;overflow-wrap:anywhere}
+.ad-subject span{font-size:11px;display:block;color:#7c683e;font-weight:650;margin-bottom:4px}
+.ad-subject strong{font-size:14px}
+.ad-dialog-footer {flex:none;display:flex;align-items:center;justify-content:space-between;gap:14px;background:#fff;border-top:1px solid #b9c0ca;padding:16px 24px}
+.ad-dialog-footer small {color:var(--ad-muted);font-size:12px}.ad-footer-buttons{display:flex;align-items:center;gap:9px}
+.ad-upload {border:1.5px dashed #a7afb9;border-radius:9px;background:#f7f8fa;padding:18px;text-align:center;position:relative}
+.ad-upload:hover {background:#fffaf0;border-color:#b08b3f}
+.ad-upload-icon{display:grid;place-items:center;width:42px;height:42px;background:#f0e5cb;color:#98721e;border-radius:10px;margin:0 auto 10px}
+.ad-upload label{font-size:14px;font-weight:700;display:block}.ad-upload p{color:var(--ad-muted);font-size:12px;margin-top:4px}
+.ad-upload input[type=file] {display:block;width:min(100%,430px);margin:13px auto 0;padding:8px;background:#fff;border:1px solid #aeb5bf;border-radius:7px;font-size:12px;color:#4b5361}
+.ad-upload input::file-selector-button{background:#fff8e8;border:1px solid #cfb46f;border-radius:5px;padding:7px 10px;color:#775b20;margin-right:9px;cursor:pointer;font:inherit;font-weight:650}
+.ad-upload-feedback{font-size:12px;color:var(--ad-muted);margin-top:8px}
+.ad-upload-feedback.invalid{color:#b42318;font-weight:600}
+.ad-selected-files{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}
+.ad-selected-files:empty{display:none}.ad-selected-files li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid #d4d9df;border-radius:7px;background:white;font-size:12px;overflow-wrap:anywhere}
+.ad-selected-files li span:last-child{white-space:nowrap;color:var(--ad-muted);flex:none}
+.ad-detail-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ad-detail-item {min-width:0;padding:12px 14px;background:#f7f8fa;border:1px solid #cbd0d8;border-radius:8px}
+.ad-detail-item.ad-full{grid-column:1/-1}.ad-detail-item dt{font-size:11px;font-weight:650;color:#5b6370;margin:0 0 6px}
+.ad-detail-item dd {margin:0;color:#252932;font-size:13px;font-weight:550;white-space:pre-wrap;overflow-wrap:anywhere}
+.ad-file-list {display:grid;gap:8px}
+.ad-file {display:flex;align-items:center;gap:11px;border:1px solid #cbd0d8;border-radius:8px;padding:11px 12px;background:#f7f9fb}
+.ad-file-icon {display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid #d9c48e;color:#8b6b27;background:#fff5df;border-radius:7px}
+.ad-file-info{flex:1;min-width:0;overflow-wrap:anywhere}.ad-file-info strong{font-size:13px;display:block}.ad-file-info small{font-size:11px;color:var(--ad-muted);display:block;margin-top:2px}
+.ad-file .ad-button{font-size:12px;padding:8px 11px;min-height:35px}.ad-file .ad-button svg{width:15px;height:15px}
+.ad-no-file {font-size:13px;color:var(--ad-muted)}
+body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
+@media(max-width:900px){.ad-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+    .ad-page .ad-page-heading{align-items:flex-start}.ad-page .ad-page-heading p{font-size:12px}
+    .ad-button{font-size:12px;padding:9px 11px}.ad-card-header{padding:16px;flex-wrap:wrap}
+    .ad-customer-body{padding:14px}.ad-field{grid-template-columns:minmax(100px,40%) minmax(0,1fr)}
+    .ad-field dt,.ad-field dd{padding:11px 9px;font-size:12px}.ad-field:first-child dd{font-size:13px}
+    .ad-identity{padding:13px}.ad-stat{padding:12px;gap:8px}.ad-stat-icon{width:34px;height:34px}.ad-stat strong{font-size:21px}
+    .ad-dialog-header,.ad-dialog-body{padding:15px}.ad-dialog-header h2{font-size:17px}
+    .ad-page .ad-dialog{width:calc(100% - 18px);max-height:94dvh}.ad-form-section{padding:14px}
+    .ad-form-grid,.ad-detail-grid{grid-template-columns:1fr}.ad-dialog-footer{padding:12px 15px;align-items:stretch;flex-direction:column}
+    .ad-footer-buttons{justify-content:flex-end}.ad-upload{padding:13px}.ad-file{flex-wrap:wrap}.ad-file .ad-button{margin-left:auto}
+}
 </style>
-<div class="um-heading ad-page-heading"><div><h1>Detail Aktivitas</h1><p>Informasi customer dan riwayat aktivitas Sales.</p></div><a class="ad-back" href="sales-activity.php"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14"/></svg>Kembali</a></div>
-<?php if($err):?><div class="um-notice error"><?=act_h($err)?></div><?php endif;if($success):?><div class="um-notice success"><?=act_h($success)?></div><?php endif;?>
-<section class="um-users-card ad-card ad-customer"><div class="ad-head"><h2>Informasi Aktivitas</h2></div><div class="ad-identity"><div><span>Activity Number</span><strong><?=act_h($r['activity_number'])?></strong></div></div><div class="ad-company-grid"><?php foreach(['company_name'=>'Nama Perusahaan','business_type'=>'Badan Usaha','business_sector'=>'Sektor Usaha','pic_name'=>'Nama PIC','mobile'=>'Contact Mobile','sales_name'=>'Sales'] as $k=>$label):?><div class="ad-field ad-field-<?=act_h($k)?>"><span><?=act_h($label)?></span><strong><?=act_h($k==='mobile'?($mobile?:'—'):($r[$k]??'—'))?></strong></div><?php endforeach;?></div></section>
-<section class="um-users-card ad-card"><div class="ad-head"><div><h2>Daftar Aktivitas</h2><p class="ad-muted"><?=count($logs)?> aktivitas</p></div><?php if($canWrite):?><button class="um-primary" type="button" onclick="document.getElementById('addLog').showModal()">＋ Tambah Aktivitas</button><?php endif;?></div><div class="um-table-wrap"><table class="um-table ad-table"><thead><tr><?php foreach(['Tanggal Input','Subject','Jenis Aktivitas','Waktu','Lokasi','PIC Ditemui/Dihubungi','Due Date','Status','Sales','Aksi'] as $h):?><th><?=act_h($h)?></th><?php endforeach;?></tr></thead><tbody>
-<?php if(!$logs):?><tr><td colspan="10" class="um-empty">Belum ada aktivitas.</td></tr><?php endif;foreach($logs as $l):$lid=(int)$l['id'];?><tr><td><?=act_h(logfmt($l['created_at']).' WIB')?></td><?php foreach(['subject','activity_type','activity_time','location','contact_person','due_date'] as $k):?><td><?=act_h($k==='due_date'?logfmt($l[$k],'d-m-Y'):($k==='activity_time'?substr($l[$k],0,5).' WIB':$l[$k]))?><?php if($k==='contact_person' && !empty($l['contact_position'])):?><small class="ad-muted" style="display:block"><?=act_h($l['contact_position'])?></small><?php endif;?></td><?php endforeach;?><td><span class="ad-status <?=$l['status']==='Complete'?'done':($l['status']==='Overdue'?'overdue':'')?>"><?=act_h($l['status'])?></span></td><td><?=act_h($l['sales_name']??'—')?></td><td><div class="ad-actions"><button type="button" class="ad-icon-action ad-icon-detail" title="Detail" aria-label="Detail" onclick="document.getElementById('detail<?=$lid?>').showModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button><?php if($canWrite&&$l['status']!=='Complete'):?><button type="button" class="ad-icon-action ad-icon-complete" title="Complete" aria-label="Complete" onclick="document.getElementById('complete<?=$lid?>').showModal()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></button><?php endif;if($delete):?><form method="post" onsubmit="return confirm('Hapus aktivitas ini?')"><?php loghidden('delete',$lid);?><button type="submit" class="ad-icon-action ad-icon-delete" title="Hapus" aria-label="Hapus"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></form><?php endif;?></div></td></tr><?php endforeach;?></tbody></table></div></section>
-<?php if($canWrite):?><dialog class="ad-dialog ad-edit" id="addLog"><div class="ad-head"><div><h2>Tambah Aktivitas</h2><p class="ad-subtitle">Catat rencana dan informasi aktivitas customer.</p></div><button type="button" class="um-close-form" onclick="this.closest('dialog').close()">Tutup</button></div><form method="post"><?php loghidden('add');?><div class="ad-form-body"><section class="ad-form-section"><h3 class="ad-section-title">Informasi Aktivitas</h3><div class="um-form-grid"><label>Tanggal Input<input readonly value="<?=act_h(date('d-m-Y H:i').' WIB')?>"></label><label>Subject <em>*</em><input name="subject" placeholder="Contoh: Visit customer" required maxlength="255"></label><label>Jenis Aktivitas <em>*</em><select name="activity_type" required><option value="">Pilih jenis aktivitas</option><?php foreach($types as $t):?><option><?=act_h($t)?></option><?php endforeach;?></select></label><label>Waktu (WIB) <em>*</em><input type="time" name="activity_time" required></label><label>Lokasi <em>*</em><input name="location" placeholder="Alamat atau lokasi aktivitas" required maxlength="255"></label><label>PIC Ditemui/Dihubungi <em>*</em><input name="contact_person" placeholder="Nama PIC" required maxlength="255"></label><label class="um-full">Jabatan <em>*</em><input name="contact_position" placeholder="Contoh: Purchasing Manager" required maxlength="255"></label></div></section><section class="ad-form-section"><h3 class="ad-section-title">Catatan &amp; Jadwal</h3><div class="um-form-grid"><label class="um-full">Deskripsi<textarea name="description" placeholder="Tuliskan catatan aktivitas..."></textarea></label><label>Due Date<input type="date" name="due_date"></label></div></section></div><div class="um-actions"><span>* Wajib diisi</span><div class="ad-footer-buttons"><button type="button" class="ad-cancel" onclick="this.closest('dialog').close()">Batal</button><button class="um-primary">Simpan Aktivitas</button></div></div></form></dialog><?php endif;?>
-<?php foreach($logs as $l):$lid=(int)$l['id'];?><dialog class="ad-dialog" id="detail<?=$lid?>"><div class="ad-head"><h2>Detail Isi Aktivitas</h2><button class="um-close-form" onclick="this.closest('dialog').close()">Tutup</button></div><div class="um-detail-grid"><?php foreach(['created_at'=>'Tanggal Input','subject'=>'Subject','activity_type'=>'Jenis Aktivitas','activity_time'=>'Waktu','location'=>'Lokasi','contact_person'=>'PIC Ditemui/Dihubungi','contact_position'=>'Jabatan','description'=>'Deskripsi','due_date'=>'Due Date','status'=>'Status','sales_name'=>'Sales','result'=>'Result','customer_needs'=>'Permasalahan/Kebutuhan Customer','competitor_info'=>'Informasi Kompetitor','next_action'=>'Next Action','followup_deadline'=>'Deadline Follow Up','completed_at'=>'Tanggal Complete'] as $k=>$label):?><div class="um-detail-item"><span><?=act_h($label)?></span><strong><?=act_h(($l[$k]??'')!==''&&($l[$k]??null)!==null?$l[$k]:'—')?></strong></div><?php endforeach;?></div></dialog>
-<?php if($canWrite&&$l['status']!=='Complete'):?><dialog class="ad-dialog ad-edit" id="complete<?=$lid?>"><div class="ad-head"><div><h2>Complete Aktivitas</h2><p class="ad-subtitle">Dokumentasikan hasil dan rencana tindak lanjut.</p></div><button class="um-close-form" onclick="this.closest('dialog').close()">Tutup</button></div><form method="post"><?php loghidden('complete',$lid);?><div class="ad-form-body"><div class="ad-subject"><small>Subject aktivitas</small><strong><?=act_h($l['subject'])?></strong></div><section class="ad-form-section"><h3 class="ad-section-title">Hasil &amp; Evaluasi</h3><div class="um-form-grid"><?php foreach(['result'=>'Result','customer_needs'=>'Permasalahan/Kebutuhan Customer','competitor_info'=>'Informasi Kompetitor'] as $k=>$label):?><label class="um-full"><?=act_h($label)?><textarea name="<?=$k?>" placeholder="Tuliskan <?=act_h(strtolower($label))?>..."></textarea></label><?php endforeach;?></div></section><section class="ad-form-section"><h3 class="ad-section-title">Rencana Tindak Lanjut</h3><div class="um-form-grid"><label class="um-full">Next Action<textarea name="next_action" placeholder="Tuliskan langkah berikutnya..."></textarea></label><label>Deadline Follow Up<input type="date" name="followup_deadline"></label></div></section></div><div class="um-actions"><span>Status akan berubah menjadi Complete.</span><div class="ad-footer-buttons"><button type="button" class="ad-cancel" onclick="this.closest('dialog').close()">Batal</button><button class="um-primary ad-complete-submit">Complete Aktivitas</button></div></div></form></dialog><?php endif;endforeach;act_end(); ?>
+<div class="ad-page">
+    <div class="ad-page-heading">
+        <div><h1>Detail Aktivitas</h1><p>Informasi customer dan riwayat aktivitas sales.</p></div>
+        <a class="ad-button" href="sales-activity.php"><?= adIcon('back') ?> Kembali</a>
+    </div>
+    <?php if ($err): ?><div class="ad-notice error" role="alert"><?= act_h($err) ?></div><?php endif; ?>
+    <?php if ($success): ?><div class="ad-notice success" role="status"><?= act_h($success) ?></div><?php endif; ?>
+    <?php if (!$attachmentsReady): ?><div class="ad-notice" role="alert">Fitur lampiran belum tersedia. Jalankan file migrasi SQL lampiran terlebih dahulu.</div><?php endif; ?>
+
+    <section class="ad-card">
+        <div class="ad-card-header"><h2>Informasi Aktivitas</h2></div>
+        <div class="ad-customer-body">
+            <div class="ad-identity">
+                <div><span>Activity Number</span><strong><?= logtext($r['activity_number']) ?></strong></div>
+                <?= adIcon('list') ?>
+            </div>
+            <dl class="ad-company-grid">
+                <?php foreach (['company_name'=>'Nama Perusahaan','business_type'=>'Badan Usaha','business_sector'=>'Sektor Usaha','pic_name'=>'Nama PIC','mobile'=>'Contact Mobile','sales_name'=>'Sales'] as $key => $label): ?>
+                <div class="ad-field">
+                    <dt><?= act_h($label) ?></dt>
+                    <dd><?= logtext($key === 'mobile' ? ($mobile ?: null) : ($r[$key] ?? null)) ?></dd>
+                </div>
+                <?php endforeach; ?>
+            </dl>
+        </div>
+    </section>
+
+    <div class="ad-summary" aria-label="Ringkasan riwayat aktivitas">
+        <?php foreach (['Total'=>count($logs)] + $summary as $label => $count):
+            $kind = ['Total'=>'list','Pending'=>'clock','Overdue'=>'alert','Complete'=>'check'][$label]; ?>
+        <div class="ad-stat <?= act_h(strtolower($label)) ?>">
+            <div class="ad-stat-icon"><?= adIcon($kind) ?></div>
+            <div><span><?= act_h($label) ?></span><strong><?= $logsReady ? (int) $count : '—' ?></strong></div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+
+    <section class="ad-card">
+        <div class="ad-card-header">
+            <div><h2>Daftar Aktivitas</h2><p><?= count($logs) ?> aktivitas tercatat · Waktu WIB</p></div>
+            <?php if ($canWrite && $logsReady): ?><button class="ad-button ad-primary" type="button" data-ad-open="addLog"><?= adIcon('plus') ?> Tambah Aktivitas</button><?php endif; ?>
+        </div>
+        <div class="ad-table-scroll">
+            <table class="ad-table">
+                <thead><tr><?php foreach (['Tanggal Input','Subject','Jenis Aktivitas','Waktu','Lokasi','PIC Ditemui/Dihubungi','Due Date','Status','Sales','Aksi'] as $h): ?><th scope="col"><?= act_h($h) ?></th><?php endforeach; ?></tr></thead>
+                <tbody>
+                <?php if (!$logs): ?><tr><td colspan="10" class="ad-empty"><?= adIcon('list') ?><?= $logsReady ? 'Belum ada aktivitas.' : 'Data aktivitas tidak dapat dimuat.' ?></td></tr><?php endif; ?>
+                <?php foreach ($logs as $l): $lid = (int) $l['id']; $files = $attachments[$lid] ?? []; ?>
+                    <tr>
+                        <td><?= logfmt($l['created_at'], 'd-m-Y') ?><span class="ad-secondary"><?= logfmt($l['created_at'], 'H:i') ?> WIB</span></td>
+                        <td><?= logtext($l['subject']) ?><?php if ($files): ?><span class="ad-paper-note"><?= adIcon('clip') ?> <?= count($files) ?> lampiran</span><?php endif; ?></td>
+                        <td><?= logtext($l['activity_type']) ?></td>
+                        <td><?= logtext(substr((string) $l['activity_time'], 0, 5)) ?> WIB</td>
+                        <td><?= logtext($l['location']) ?></td>
+                        <td><?= logtext($l['contact_person']) ?><?php if (!empty($l['contact_position'])): ?><span class="ad-secondary"><?= act_h($l['contact_position']) ?></span><?php endif; ?></td>
+                        <td><?= logfmt($l['due_date'], 'd-m-Y') ?></td>
+                        <td><span class="ad-status <?= act_h(strtolower($l['status'])) ?>"><?= act_h($l['status']) ?></span></td>
+                        <td><?= logtext($l['sales_name']) ?></td>
+                        <td><div class="ad-actions">
+                            <button type="button" class="ad-icon-action" title="Detail" aria-label="Detail aktivitas" data-ad-open="detail<?= $lid ?>"><?= adIcon('eye') ?></button>
+                            <?php if ($canWrite && $l['status'] !== 'Complete'): ?><button type="button" class="ad-icon-action ad-complete" title="Complete" aria-label="Complete aktivitas" data-ad-open="complete<?= $lid ?>"><?= adIcon('check') ?></button><?php endif; ?>
+                            <?php if ($delete): ?><form method="post" onsubmit="return confirm('Hapus aktivitas beserta lampirannya?')"><?php loghidden('delete', $lid); ?><button type="submit" class="ad-icon-action ad-delete" title="Hapus" aria-label="Hapus aktivitas"><?= adIcon('trash') ?></button></form><?php endif; ?>
+                        </div></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="ad-table-footer"><?= count($logs) ?> aktivitas · Terbaru ditampilkan lebih dulu</div>
+    </section>
+
+    <?php if ($canWrite && $logsReady): ?>
+    <dialog class="ad-dialog" id="addLog" aria-labelledby="add-title">
+        <div class="ad-dialog-header"><div><h2 id="add-title">Tambah Aktivitas</h2><p>Catat informasi dan jadwal aktivitas customer.</p></div><button type="button" class="ad-close" aria-label="Tutup" data-ad-close><?= adIcon('close') ?></button></div>
+        <form method="post">
+            <?php loghidden('add'); ?>
+            <div class="ad-dialog-body">
+                <?php if ($retryAction === 'add' && $err): ?><div class="ad-notice error" role="alert"><?= act_h($err) ?></div><?php endif; ?>
+                <section class="ad-form-section"><h3>Informasi Aktivitas</h3>
+                    <div class="ad-form-grid">
+                        <label>Tanggal Input<input readonly value="<?= act_h(date('d-m-Y H:i') . ' WIB') ?>"></label>
+                        <label>Subject <em>*</em><input name="subject" required maxlength="255" placeholder="Contoh: Visit customer" value="<?= adRetry('add',0,'subject') ?>"></label>
+                        <label>Jenis Aktivitas <em>*</em><select name="activity_type" required><option value="">Pilih jenis aktivitas</option><?php foreach ($types as $t): ?><option value="<?= act_h($t) ?>" <?= $retryAction === 'add' && logval('activity_type') === $t ? 'selected' : '' ?>><?= act_h($t) ?></option><?php endforeach; ?></select></label>
+                        <label>Waktu (WIB) <em>*</em><input type="time" name="activity_time" required value="<?= adRetry('add',0,'activity_time') ?>"></label>
+                        <label class="ad-full">Lokasi <em>*</em><input name="location" required maxlength="255" value="<?= adRetry('add',0,'location') ?>" placeholder="Alamat atau lokasi aktivitas"></label>
+                        <label>PIC Ditemui/Dihubungi <em>*</em><input name="contact_person" required maxlength="255" value="<?= adRetry('add',0,'contact_person') ?>" placeholder="Nama PIC"></label>
+                        <label>Jabatan <em>*</em><input name="contact_position" required maxlength="255" value="<?= adRetry('add',0,'contact_position') ?>" placeholder="Contoh: Purchasing Manager"></label>
+                    </div>
+                </section>
+                <section class="ad-form-section"><h3>Catatan &amp; Jadwal</h3>
+                    <div class="ad-form-grid">
+                        <label class="ad-full">Deskripsi<textarea name="description" placeholder="Tuliskan catatan aktivitas..."><?= adRetry('add',0,'description') ?></textarea></label>
+                        <label>Due Date<input type="date" name="due_date" value="<?= adRetry('add',0,'due_date') ?>"></label>
+                    </div>
+                </section>
+            </div>
+            <div class="ad-dialog-footer"><small>* Wajib diisi</small><div class="ad-footer-buttons"><button type="button" class="ad-button" data-ad-close>Batal</button><button type="submit" class="ad-button ad-primary">Simpan Aktivitas</button></div></div>
+        </form>
+    </dialog>
+    <?php endif; ?>
+
+    <?php foreach ($logs as $l): $lid = (int) $l['id']; $files = $attachments[$lid] ?? []; ?>
+    <dialog class="ad-dialog" id="detail<?= $lid ?>" aria-labelledby="detail-title<?= $lid ?>">
+        <div class="ad-dialog-header"><div><h2 id="detail-title<?= $lid ?>">Detail Isi Aktivitas</h2><p><?= logtext($l['subject']) ?></p></div><button type="button" class="ad-close" aria-label="Tutup" data-ad-close><?= adIcon('close') ?></button></div>
+        <div class="ad-dialog-body">
+            <section class="ad-form-section"><h3>Informasi Aktivitas</h3>
+                <dl class="ad-detail-grid">
+                    <?php foreach (['created_at'=>'Tanggal Input','status'=>'Status','subject'=>'Subject','activity_type'=>'Jenis Aktivitas','activity_time'=>'Waktu','location'=>'Lokasi','contact_person'=>'PIC Ditemui/Dihubungi','contact_position'=>'Jabatan','due_date'=>'Due Date','sales_name'=>'Sales','description'=>'Deskripsi'] as $k => $label): ?>
+                    <div class="ad-detail-item <?= $k === 'description' ? 'ad-full' : '' ?>"><dt><?= act_h($label) ?></dt><dd><?php
+                        if ($k === 'status') { ?><span class="ad-status <?= act_h(strtolower($l['status'])) ?>"><?= act_h($l['status']) ?></span><?php }
+                        elseif ($k === 'created_at') echo logfmt($l[$k]) . ' WIB';
+                        elseif ($k === 'activity_time') echo logtext(substr((string) $l[$k],0,5)) . ' WIB';
+                        elseif ($k === 'due_date') echo logfmt($l[$k], 'd-m-Y');
+                        else echo logtext($l[$k] ?? null);
+                    ?></dd></div>
+                    <?php endforeach; ?>
+                </dl>
+            </section>
+            <?php if ($l['status'] === 'Complete'): ?>
+            <section class="ad-form-section"><h3>Hasil &amp; Evaluasi</h3>
+                <dl class="ad-detail-grid">
+                    <?php foreach (['result'=>'Result','customer_needs'=>'Permasalahan/Kebutuhan Customer','competitor_info'=>'Informasi Kompetitor','next_action'=>'Next Action','followup_deadline'=>'Deadline Follow Up','completed_at'=>'Tanggal Complete'] as $k => $label): ?>
+                    <div class="ad-detail-item <?= in_array($k,['followup_deadline','completed_at'],true) ? '' : 'ad-full' ?>"><dt><?= act_h($label) ?></dt><dd><?php
+                        if ($k === 'followup_deadline') echo logfmt($l[$k], 'd-m-Y');
+                        elseif ($k === 'completed_at') echo $l[$k] ? logfmt($l[$k]) . ' WIB' : '—';
+                        else echo logtext($l[$k] ?? null);
+                    ?></dd></div>
+                    <?php endforeach; ?>
+                </dl>
+            </section>
+            <section class="ad-form-section"><h3>Lampiran Hasil Aktivitas<?= $files ? ' (' . count($files) . ')' : '' ?></h3>
+                <?php if (!$attachmentsReady): ?><p class="ad-no-file">Data lampiran belum dapat dimuat.</p>
+                <?php elseif (!$files): ?><p class="ad-no-file">Tidak ada foto atau dokumen yang dilampirkan.</p>
+                <?php else: ?><div class="ad-file-list">
+                    <?php foreach ($files as $file): $isImage = strpos($file['mime_type'], 'image/') === 0; ?>
+                    <div class="ad-file">
+                        <span class="ad-file-icon"><?= adIcon($isImage ? 'image' : 'file') ?></span>
+                        <div class="ad-file-info"><strong><?= act_h($file['file_name']) ?></strong><small><?= act_h(strtoupper(pathinfo($file['file_name'],PATHINFO_EXTENSION))) ?> · <?= adBytes((int) $file['file_size']) ?></small></div>
+                        <a class="ad-button" href="detailaktivitas.php?id=<?= $id ?>&amp;attachment=<?= (int) $file['id'] ?>"><?= adIcon('download') ?> Unduh</a>
+                    </div>
+                    <?php endforeach; ?>
+                </div><?php endif; ?>
+            </section>
+            <?php endif; ?>
+        </div>
+        <div class="ad-dialog-footer"><small></small><div class="ad-footer-buttons"><button type="button" class="ad-button" data-ad-close>Tutup</button></div></div>
+    </dialog>
+
+    <?php if ($canWrite && $l['status'] !== 'Complete'): ?>
+    <dialog class="ad-dialog" id="complete<?= $lid ?>" aria-labelledby="complete-title<?= $lid ?>">
+        <div class="ad-dialog-header"><div><h2 id="complete-title<?= $lid ?>">Complete Aktivitas</h2><p>Dokumentasikan hasil aktivitas dan rencana tindak lanjut.</p></div><button type="button" class="ad-close" aria-label="Tutup" data-ad-close><?= adIcon('close') ?></button></div>
+        <form method="post" enctype="multipart/form-data" class="ad-complete-form">
+            <?php loghidden('complete', $lid); ?>
+            <div class="ad-dialog-body">
+                <?php if ($retryAction === 'complete' && $retryId === $lid && $err): ?><div class="ad-notice error" role="alert"><?= act_h($err) ?> Pilih ulang lampiran jika diperlukan.</div><?php endif; ?>
+                <div class="ad-subject"><span>Subject aktivitas</span><strong><?= logtext($l['subject']) ?></strong></div>
+                <section class="ad-form-section"><h3>Hasil &amp; Evaluasi</h3>
+                    <div class="ad-form-grid">
+                        <?php foreach (['result'=>'Result','customer_needs'=>'Permasalahan/Kebutuhan Customer','competitor_info'=>'Informasi Kompetitor'] as $k => $label): ?>
+                        <label class="ad-full"><?= act_h($label) ?><textarea name="<?= $k ?>" placeholder="Tuliskan <?= act_h(strtolower($label)) ?>..."><?= adRetry('complete',$lid,$k) ?></textarea></label>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+                <section class="ad-form-section"><h3>Lampiran Hasil Aktivitas</h3>
+                    <?php if ($attachmentsReady): ?>
+                    <div class="ad-upload">
+                        <span class="ad-upload-icon"><?= adIcon('upload') ?></span>
+                        <label for="resultFiles<?= $lid ?>">Upload foto atau dokumen</label>
+                        <p>JPG, JPEG, PNG, WEBP, PDF, DOCX, XLSX, PPTX</p>
+                        <input id="resultFiles<?= $lid ?>" type="file" name="result_files[]" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx" aria-describedby="fileHelp<?= $lid ?>">
+                        <p id="fileHelp<?= $lid ?>">Opsional · Maks. 3 file · 5 MB per file · 12 MB total</p>
+                    </div>
+                    <p class="ad-upload-feedback" aria-live="polite"></p>
+                    <ul class="ad-selected-files" aria-label="File terpilih"></ul>
+                    <?php else: ?><div class="ad-notice">Jalankan migrasi SQL lampiran untuk mengaktifkan upload.</div><?php endif; ?>
+                </section>
+                <section class="ad-form-section"><h3>Rencana Tindak Lanjut</h3>
+                    <div class="ad-form-grid">
+                        <label class="ad-full">Next Action<textarea name="next_action" placeholder="Tuliskan langkah berikutnya..."><?= adRetry('complete',$lid,'next_action') ?></textarea></label>
+                        <label>Deadline Follow Up<input type="date" name="followup_deadline" value="<?= adRetry('complete',$lid,'followup_deadline') ?>"></label>
+                    </div>
+                </section>
+            </div>
+            <div class="ad-dialog-footer"><small>Status akan berubah menjadi Complete.</small><div class="ad-footer-buttons"><button type="button" class="ad-button" data-ad-close>Batal</button><button type="submit" class="ad-button ad-green"><?= adIcon('check') ?> Complete Aktivitas</button></div></div>
+        </form>
+    </dialog>
+    <?php endif; endforeach; ?>
+</div>
+<script>
+(() => {
+    const page = document.querySelector('.ad-page');
+    if (!page) return;
+    page.addEventListener('click', event => {
+        const opener = event.target.closest('[data-ad-open]');
+        if (opener) {
+            const dialog = document.getElementById(opener.dataset.adOpen);
+            if (dialog && !dialog.open) dialog.showModal();
+        }
+        const closer = event.target.closest('[data-ad-close]');
+        if (closer) closer.closest('dialog').close();
+    });
+    page.querySelectorAll('.ad-complete-form').forEach(form => {
+        const input = form.querySelector('input[type="file"]');
+        if (!input) return;
+        const feedback = form.querySelector('.ad-upload-feedback');
+        const list = form.querySelector('.ad-selected-files');
+        const max = 5 * 1024 * 1024;
+        const totalMax = 12 * 1024 * 1024;
+        const validExt = /\.(jpe?g|png|webp|pdf|docx|xlsx|pptx)$/i;
+        function validate() {
+            const files = Array.from(input.files || []);
+            let message = '';
+            let total = files.reduce((sum, file) => sum + file.size, 0);
+            if (files.length > 3) message = 'Maksimal 3 file.';
+            else if (files.some(file => !validExt.test(file.name))) message = 'Ada tipe file yang tidak diizinkan.';
+            else if (files.some(file => !file.size || file.size > max)) message = 'Setiap file harus berisi data dan maksimal 5 MB.';
+            else if (total > totalMax) message = 'Total lampiran maksimal 12 MB.';
+            input.setCustomValidity(message);
+            feedback.textContent = message || (files.length ? files.length + ' file dipilih · ' + (total / 1048576).toFixed(2) + ' MB' : '');
+            feedback.classList.toggle('invalid', Boolean(message));
+            list.replaceChildren();
+            files.forEach(file => {
+                const li = document.createElement('li');
+                const name = document.createElement('span');
+                const size = document.createElement('span');
+                name.textContent = file.name;
+                size.textContent = file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.ceil(file.size / 1024) + ' KB';
+                li.append(name, size);
+                list.append(li);
+            });
+            return !message;
+        }
+        input.addEventListener('change', validate);
+        form.addEventListener('submit', event => {
+            if (!validate()) { event.preventDefault(); input.reportValidity(); }
+        });
+    });
+    <?php if ($err && $retryAction === 'add'): ?>
+    document.getElementById('addLog')?.showModal();
+    <?php elseif ($err && $retryAction === 'complete'): ?>
+    document.getElementById('complete<?= $retryId ?>')?.showModal();
+    <?php endif; ?>
+})();
+</script>
+<?php act_end(); ?>
