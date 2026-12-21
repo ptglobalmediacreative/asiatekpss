@@ -206,7 +206,7 @@ if (!function_exists('aim_sidebar_active')) {
             <span>Account Management</span>
         </a>
 
-        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-pipeline.php', 'sales_pipeline.php']) ?>" href="#">
+        <a class="nav-link<?= aim_sidebar_active($currentPage, ['sales-pipeline.php', 'sales_pipeline.php']) ?>" href="/pss/sales-pipeline">
             <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 3 8-9M15 5h6v6"/></svg></span>
             <span>Sales Pipeline</span>
         </a>
