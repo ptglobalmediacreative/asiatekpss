@@ -337,6 +337,12 @@ try {
     $error = $error ?: 'Tabel accounts belum tersedia. Jalankan file SQL migration terlebih dahulu.';
 }
 $totalAccounts = count($accounts);
+$accountSummary = array_fill_keys($customerTypes, 0);
+foreach ($accounts as $account) {
+    $type = (string)($account['customer_type'] ?? '');
+    if (isset($accountSummary[$type])) $accountSummary[$type]++;
+}
+
 
 // Opsi filter sektor hanya diambil dari sektor yang benar-benar sudah tersimpan.
 $availableSectors = [];
@@ -347,20 +353,6 @@ foreach ($accounts as $account) {
     }
 }
 
-// Daftar bulan dibuat dari tanggal input customer yang sudah tersimpan.
-$monthNamesId = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
-$availableMonths = [];
-foreach ($accounts as $account) {
-    $createdAt = trim((string)($account['created_at'] ?? ''));
-    if ($createdAt === '' || $createdAt === '0000-00-00 00:00:00') continue;
-    try {
-        $createdDate = new DateTimeImmutable($createdAt, new DateTimeZone('Asia/Jakarta'));
-        $monthKey = $createdDate->format('Y-m');
-        $monthLabel = $monthNamesId[(int)$createdDate->format('n')] . ' ' . $createdDate->format('Y');
-        $availableMonths[$monthKey] = $monthLabel;
-    } catch (Throwable $e) {}
-}
-krsort($availableMonths);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -370,19 +362,19 @@ krsort($availableMonths);
     <title>Account Management | AIM PSS</title>
     <link rel="icon" type="image/png" href="images/favicon.png">
     <link rel="stylesheet" href="css/dashboard.css?v=4.0">
-    <link rel="stylesheet" href="css/sidebar.css?v=3.0"">
-    <link rel="stylesheet" href="css/account-management.css?v=4.1">
+    <link rel="stylesheet" href="css/sidebar.css?v=3.0">
+    <link rel="stylesheet" href="css/account-management.css?v=5.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="account-management-page">
 <div class="app-shell">
     <?php include __DIR__ . '/sidebar.php'; ?>
 <main class="content user-management-content">
-            <div class="um-heading">
+            <div class="um-heading am-heading">
                 <div>
-                    <span class="eyebrow">CUSTOMER DATABASE</span>
+                    
                     <h1>Account Management</h1>
                     <p>Kelola data perusahaan, klasifikasi customer, dan informasi PIC.</p>
                 </div>
@@ -390,34 +382,49 @@ krsort($availableMonths);
             <?php if ($success): ?><div class="um-notice success"><?= h($success) ?></div><?php endif; ?>
             <?php if ($error): ?><div class="um-notice error"><?= h($error) ?></div><?php endif; ?>
 
-            <section class="um-users-card">
-                <div class="um-toolbar">
+            <div class="am-summary" aria-label="Ringkasan Account Management">
+                <?php foreach (['Total Account'=>$totalAccounts] + $accountSummary as $label => $count):
+                    $filter = $label === 'Total Account' ? '' : $label; ?>
+                    <button type="button" class="am-stat <?= h($filter === '' ? 'total' : strtolower($filter)) ?>" data-account-stat="<?= h($filter) ?>" aria-pressed="<?= $filter === '' ? 'true' : 'false' ?>">
+                        <span><?= h($label) ?></span>
+                        <strong><?= number_format($count, 0, ',', '.') ?></strong>
+                        <small><?= $filter === '' ? 'Semua account' : 'Lihat account' ?></small>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+            <section class="um-users-card am-panel">
+                <div class="am-panel-heading">
+                    <div><h2>Daftar Account Management</h2><p>Data customer sesuai hak akses Anda · Waktu WIB</p></div>
+                    <button type="button" class="am-reset" id="resetAccountFilters">Reset Filter</button>
+                </div>
+                <div class="um-toolbar am-toolbar">
                     <div class="um-toolbar-left">
-                        <label class="um-search"><span>⌕</span><input type="search" id="accountSearch" placeholder="Cari perusahaan, PIC, email, kota..."></label>
-                        <select id="customerFilter" class="um-filter">
+                        <label class="um-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="accountSearch" aria-label="Cari account" placeholder="Cari perusahaan, PIC..."></label>
+                        <select id="customerFilter" class="um-filter" aria-label="Filter tipe customer">
                             <option value="">Semua Tipe Customer</option>
                             <?php foreach ($customerTypes as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
-                        <select id="sectorFilter" class="um-filter">
+                        <select id="sectorFilter" class="um-filter" aria-label="Filter sektor usaha">
                             <option value="">Semua Sektor</option>
                             <?php foreach ($availableSectors as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?>
                         </select>
                         <div class="month-filter-compact" id="monthFilterWrap">
-                            <span class="month-calendar-icon" aria-hidden="true">▦</span>
-                            <input type="month" id="monthFilter" class="month-filter-input" aria-label="Pilih Bulan" title="Pilih Bulan">
-                            <button type="button" id="clearMonthFilter" class="month-filter-clear" aria-label="Hapus filter bulan" title="Tampilkan semua bulan">×</button>
+                            <label id="accountMonthLabel" for="monthFilter">Pilih Bulan</label>
+                            <input type="month" id="monthFilter" class="month-filter-input" aria-label="Pilih Bulan" title="Pilih Bulan" placeholder="YYYY-MM">
+                            <button type="button" id="clearMonthFilter" class="month-filter-clear" aria-label="Hapus filter bulan" title="Tampilkan semua bulan" hidden>×</button>
+                            <svg class="am-calendar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>
                         </div>
                     </div>
                     <div class="um-toolbar-right">
-                        <button type="button" class="um-export" id="exportAccounts">⇧ Export</button>
-                        <button type="button" class="um-primary" id="openCreateModal">＋ Add Account</button>
+                        <button type="button" class="um-export" id="exportAccounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Export</button>
+                        <button type="button" class="um-primary" id="openCreateModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add Account</button>
                     </div>
                 </div>
 
                 <div class="um-table-wrap">
                     <table class="um-table account-table" id="accountsTable">
                         <thead><tr>
-                            <th>No</th><th>Customer ID</th><th>Tanggal Input</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Actions</th>
+                            <th>No</th><th>Customer ID</th><th>Tanggal Input</th><th>Nama Perusahaan</th><th>Tipe Customer</th><th>Sektor Usaha</th><th>Jenis Usaha</th><th>Kota</th><th>Provinsi</th><th class="um-action-head">Aksi</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
                         <?php if (!$accounts): ?>
@@ -441,22 +448,22 @@ krsort($availableMonths);
                                 <td><?= $i + 1 ?></td>
                                 <td><span class="customer-id-badge"><?= h($a['customer_id'] ?? '-') ?></span></td>
                                 <td><?= h($accountCreatedLabel) ?></td>
-                                <td><div class="um-person"></span><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
-                                <td><span class="um-role"><?= h($a['customer_type']) ?></span></td>
+                                <td><div class="um-person"><strong><?= h($a['company_name'] . ', ' . $a['business_type']) ?></strong></div></td>
+                                <td><span class="um-role am-type <?= h(strtolower($a['customer_type'])) ?>"><?= h($a['customer_type']) ?></span></td>
                                 <td><?= h($a['business_sector'] === 'Lainnya' && !empty($a['business_sector_other']) ? 'Lainnya: ' . $a['business_sector_other'] : $a['business_sector']) ?></td>
                                 <td><?= h($a['business_type_detail']) ?></td>
                                 <td><?= h($a['city']) ?></td>
                                 <td><?= h($a['province'] ?? '') ?></td>
                                 <td class="um-action-cell">
                                     <div class="um-row-actions">
-                                        <button type="button" class="um-icon-action js-edit-account" title="Edit" aria-label="Edit account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>✎</button>
-                                        <button type="button" class="um-text-detail js-detail-account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'>Detail</button>
+                                        <button type="button" class="um-icon-action js-edit-account" title="Edit" aria-label="Edit account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l4.5-1 12-12a2 2 0 0 0 0-3l-.5-.5a2 2 0 0 0-3 0l-12 12L4 20Z"/></svg></button>
+                                        <button type="button" class="um-icon-action am-detail-action js-detail-account" title="Detail" aria-label="Detail account" data-account='<?= h(json_encode($a, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>'> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                                         <?php if ($canDeleteAccounts): ?>
-                                            <form method="post" class="inline-delete-form" onsubmit="return confirm('Hapus account <?= h(addslashes((string)$a['company_name'])) ?>? Data yang dihapus tidak dapat dikembalikan.');">
+                                            <form method="post" class="inline-delete-form" onsubmit="return confirm('Hapus account ini? Data yang dihapus tidak dapat dikembalikan.');">
                                                 <input type="hidden" name="form_action" value="delete">
                                                 <input type="hidden" name="account_id" value="<?= (int)$a['id'] ?>">
                                                 <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
-                                                <button type="submit" class="um-text-detail delete-text-action">Hapus</button>
+                                                <button type="submit" class="um-icon-action am-delete-action" title="Hapus" aria-label="Hapus account"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>
                                             </form>
                                         <?php endif; ?>
                                     </div>
@@ -468,14 +475,13 @@ krsort($availableMonths);
                 </div>
 
                 <div class="um-table-footer">
-                    <div class="um-rows-control">Rows per page
-                        <select id="rowsPerPage"><option>10</option><option>25</option><option>50</option></select>
-                        <span id="rowCount">of <?= number_format($totalAccounts) ?> accounts</span>
+                    <div class="um-rows-control">Baris per halaman
+                        <select id="rowsPerPage" aria-label="Baris per halaman"><option>10</option><option>25</option><option>50</option></select>
+                        <span id="rowCount" aria-live="polite"><?= number_format($totalAccounts) ?> account</span>
                     </div>
-                    <div class="um-pagination" id="accountPagination"></div>
+                    <div class="um-pagination" id="accountPagination" aria-label="Halaman account"></div>
                 </div>
             </section>
-            <p class="um-footnote">Pastikan data perusahaan dan informasi PIC selalu diperbarui agar database customer tetap akurat.</p>
         </main>
     </div>
 </div>
@@ -483,13 +489,18 @@ krsort($availableMonths);
 <div class="um-modal-backdrop" id="createModal" hidden>
     <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
         <div class="um-card-title um-form-heading">
-            <div><span class="um-form-kicker">NEW CUSTOMER</span><h2 id="createModalTitle">Tambah Account Baru</h2><p>Lengkapi informasi perusahaan dan PIC.</p></div>
+            <div><h2 id="createModalTitle">Tambah Account Baru</h2><p>Lengkapi informasi perusahaan dan PIC.</p></div>
+            <button type="button" class="am-modal-close js-close-modal" aria-label="Tutup">×</button>
         </div>
-        <form method="post" enctype="multipart/form-data" class="account-form" autocomplete="off">
+        <form method="post" enctype="multipart/form-data" class="account-form" autocomplete="off" novalidate>
             <input type="hidden" name="form_action" value="create">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
+            <div class="am-form-body">
+            <?php if ($error && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? 'create') === 'create'): ?><div class="um-notice error" role="alert"><?= h($error) ?></div><?php endif; ?>
             <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
-            <div class="um-form-grid">
+            <section class="am-form-section">
+                <h3>Informasi Perusahaan</h3>
+                <div class="um-form-grid">
                 <div class="customer-id-info um-full"><span>Customer ID</span><strong>Otomatis dibuat setelah account disimpan</strong></div>
                 <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="create_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>" <?= (int)$u['id']===(int)($old['assigned_to'] ?: $defaultAssigneeId)?'selected':'' ?>><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= ' — ' . h(ucwords(str_replace(['_', '-'], ' ', (string)($u['role'] ?? 'User')))) ?></option><?php endforeach; ?></select><?php else: ?><input value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" maxlength="180" required value="<?= h($old['company_name']) ?>" placeholder="Contoh : Asiatek Indo Makmur "></label>
@@ -500,20 +511,35 @@ krsort($availableMonths);
                 <label>Jenis Usaha <em>*</em><input name="business_type_detail" maxlength="150" required value="<?= h($old['business_type_detail']) ?>" placeholder="Contoh : Kontraktor tambang"></label>
                 <label>Kota <em>*</em><input name="city" maxlength="100" required value="<?= h($old['city']) ?>" placeholder="Nama kota"></label>
                 <label>Provinsi <em>*</em><input name="province" maxlength="100" required value="<?= h($old['province']) ?>" placeholder="Nama provinsi"></label>
+                <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" rows="2" required placeholder="Alamat lengkap perusahaan"><?= h($old['full_address']) ?></textarea></label>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Potensi &amp; Sumber Customer</h3>
+                <div class="um-form-grid">
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" maxlength="120" required value="<?= h($old['annual_purchase_potential']) ?>" placeholder="Potensi Pembelian Tahunan"></label>
                 <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" maxlength="180" required value="<?= h($old['current_supplier']) ?>" placeholder="Nama kompetitor saat ini"></label>
                 <label>Lead Source <em>*</em><select name="lead_source" id="create_lead_source" required><option value="">Pilih Lead Source</option><?php foreach ($leadSources as $v): ?><option value="<?= h($v) ?>" <?= $old['lead_source']===$v?'selected':'' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label id="createReferenceNameWrap" hidden>Nama Referensi <em>*</em><input name="reference_name" id="create_reference_name" maxlength="180" value="<?= h($old['reference_name']) ?>" placeholder="Masukkan nama pemberi referensi"></label>
-                <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" rows="2" required placeholder="Alamat lengkap perusahaan"><?= h($old['full_address']) ?></textarea></label>
-                <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Informasi Person in Charge (PIC)</h3>
+                <div class="um-form-grid">
                 <label>Nama PIC <em>*</em><input name="pic_name" maxlength="150" required value="<?= h($old['pic_name']) ?>" placeholder="Nama PIC"></label>
                 <label>Nomor HP PIC <em>*</em><input name="pic_phone" maxlength="20" required value="<?= h($old['pic_phone']) ?>" placeholder="08xxxxxxxxxx"></label>
                 <label class="um-full">Email PIC <em>*</em><input type="email" name="pic_email" maxlength="150" required value="<?= h($old['pic_email']) ?>" placeholder="pic@perusahaan.com"></label>
-                <div class="um-form-section um-full">Dokumen Perusahaan <small>(Opsional)</small></div>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Dokumen Perusahaan <small>(Opsional)</small></h3>
+                <div class="um-form-grid">
                 <label class="account-npwp-field">NPWP <span class="um-inline-note">(Optional)</span><input name="npwp" maxlength="40" value="<?= h($old['npwp']) ?>" placeholder="Nomor NPWP"></label>
                 <label class="account-upload-field">Upload NPWP <input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small>PDF/JPG/PNG, maks. 5 MB</small></label>
+                </div>
+            </section>
             </div>
-            <div class="um-actions"><span><em>*</em> Wajib diisi, termasuk Provinsi, Potensi Pembelian Tahunan, dan Kompetitor Saat Ini. NPWP tidak wajib.</span><button type="submit" class="um-primary">Simpan Account</button></div>
+            <div class="um-actions"><span><em>*</em> Wajib diisi</span><div class="am-footer-buttons"><button type="button" class="am-cancel js-close-modal">Batal</button><button type="submit" class="um-primary">Simpan Account</button></div></div>
         </form>
     </section>
 </div>
@@ -521,14 +547,19 @@ krsort($availableMonths);
 <div class="um-modal-backdrop" id="editModal" hidden>
     <section class="um-modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
         <div class="um-card-title um-form-heading">
-            <div><span class="um-form-kicker">UPDATE CUSTOMER</span><h2 id="editModalTitle">Edit Account</h2><p>Perbarui informasi perusahaan dan PIC.</p></div>
+            <div><h2 id="editModalTitle">Edit Account</h2><p>Perbarui informasi perusahaan dan PIC.</p></div>
+            <button type="button" class="am-modal-close js-close-modal" aria-label="Tutup">×</button>
         </div>
-        <form method="post" enctype="multipart/form-data" class="account-form" autocomplete="off" id="editAccountForm">
+        <form method="post" enctype="multipart/form-data" class="account-form" autocomplete="off" novalidate id="editAccountForm">
             <input type="hidden" name="form_action" value="update">
             <input type="hidden" name="account_id" id="edit_account_id">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_accounts']) ?>">
+            <div class="am-form-body">
+            <?php if ($error && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? 'create') === 'update'): ?><div class="um-notice error" role="alert"><?= h($error) ?></div><?php endif; ?>
             <div class="account-validation-warning" role="alert" aria-live="polite" hidden></div>
-            <div class="um-form-grid">
+            <section class="am-form-section">
+                <h3>Informasi Perusahaan</h3>
+                <div class="um-form-grid">
                 <label class="um-full">Nama Perusahaan <em>*</em><input name="company_name" id="edit_company_name" maxlength="180" required></label>
                 <label class="um-full">Sales <em>*</em><?php if ($canAssignSales): ?><select name="assigned_to" id="edit_assigned_to" required><?php foreach ($assignableUsers as $u): ?><option value="<?= (int)$u['id'] ?>"><?= h($u['display_name']) ?><?= (int)$u['id']===$currentUserId?' (Saya)':'' ?><?= ' — ' . h(ucwords(str_replace(['_', '-'], ' ', (string)($u['role'] ?? 'User')))) ?></option><?php endforeach; ?></select><?php else: ?><input id="edit_assigned_to_label" value="<?= h($currentUserLabel) ?>" readonly><input type="hidden" name="assigned_to" id="edit_assigned_to" value="<?= $currentUserId ?>"><?php endif; ?></label>
                 <label>Badan Usaha <em>*</em><select name="business_type" id="edit_business_type" required><option value="">Pilih Badan Usaha</option><?php foreach ($businessTypes as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
@@ -538,20 +569,35 @@ krsort($availableMonths);
                 <label>Jenis Usaha <em>*</em><input name="business_type_detail" id="edit_business_type_detail" maxlength="150" required></label>
                 <label>Kota <em>*</em><input name="city" id="edit_city" maxlength="100" required></label>
                 <label>Provinsi <em>*</em><input name="province" id="edit_province" maxlength="100" required placeholder="Nama provinsi"></label>
+                <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" id="edit_full_address" rows="2" required></textarea></label>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Potensi &amp; Sumber Customer</h3>
+                <div class="um-form-grid">
                 <label>Potensi Pembelian Tahunan <em>*</em><input name="annual_purchase_potential" id="edit_annual_purchase_potential" maxlength="120" required placeholder="Potensi Pembelian Per Tahun"></label>
                 <label>Kompetitor Saat Ini <em>*</em><input name="current_supplier" id="edit_current_supplier" maxlength="180" required placeholder="Nama Kompetitor Saat Ini"></label>
                 <label>Lead Source <em>*</em><select name="lead_source" id="edit_lead_source" required><option value="">Pilih Lead Source</option><?php foreach ($leadSources as $v): ?><option value="<?= h($v) ?>"><?= h($v) ?></option><?php endforeach; ?></select></label>
                 <label id="editReferenceNameWrap" hidden>Nama Referensi <em>*</em><input name="reference_name" id="edit_reference_name" maxlength="180" placeholder="Masukkan nama pemberi referensi"></label>
-                <label class="um-full">Alamat Lengkap <em>*</em><textarea name="full_address" id="edit_full_address" rows="2" required></textarea></label>
-                <div class="um-form-section um-full">Informasi Person in Charge (PIC)</div>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Informasi Person in Charge (PIC)</h3>
+                <div class="um-form-grid">
                 <label>Nama PIC <em>*</em><input name="pic_name" id="edit_pic_name" maxlength="150" required></label>
                 <label>Nomor HP PIC <em>*</em><input name="pic_phone" id="edit_pic_phone" maxlength="20" required></label>
                 <label class="um-full">Email PIC <em>*</em><input type="email" name="pic_email" id="edit_pic_email" maxlength="150" required></label>
-                <div class="um-form-section um-full">Dokumen Perusahaan <small>(Opsional)</small></div>
+                </div>
+            </section>
+            <section class="am-form-section">
+                <h3>Dokumen Perusahaan <small>(Opsional)</small></h3>
+                <div class="um-form-grid">
                 <label class="account-npwp-field">NPWP <span class="um-inline-note">(Optional)</span><input name="npwp" id="edit_npwp" maxlength="40"></label>
                 <label class="account-upload-field">Upload NPWP <input type="file" name="npwp_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><small>PDF/JPG/PNG, maks. 5 MB</small></label>
+                </div>
+            </section>
             </div>
-            <div class="um-actions"><span>Kosongkan upload jika dokumen tidak diganti.</span><button type="submit" class="um-primary">Simpan Perubahan</button></div>
+            <div class="um-actions"><span>Kosongkan upload jika dokumen tidak diganti.</span><div class="am-footer-buttons"><button type="button" class="am-cancel js-close-modal">Batal</button><button type="submit" class="um-primary">Simpan Perubahan</button></div></div>
         </form>
     </section>
 </div>
@@ -559,10 +605,11 @@ krsort($availableMonths);
 <div class="um-modal-backdrop" id="detailModal" hidden>
     <section class="um-modal-card um-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
         <div class="um-card-title um-form-heading">
-            <div><span class="um-form-kicker">CUSTOMER PROFILE</span><h2 id="detailModalTitle">Detail Account</h2><p>Informasi lengkap perusahaan dan PIC.</p></div>
+            <div><h2 id="detailModalTitle">Detail Account</h2><p>Informasi lengkap perusahaan dan PIC.</p></div>
+            <button type="button" class="am-modal-close js-close-modal" aria-label="Tutup">×</button>
         </div>
-        <div class="um-detail-grid" id="detailAccountContent"></div>
-        <div class="um-actions"><span>Detail data customer AIM PSS.</span><button type="button" class="um-primary js-close-modal">Selesai</button></div>
+        <div class="am-form-body" id="detailAccountContent"></div>
+        <div class="um-actions am-detail-footer"><button type="button" class="am-cancel js-close-modal">Tutup</button></div>
     </section>
 </div>
 
@@ -570,8 +617,22 @@ krsort($availableMonths);
 (function () {
 const modalIds = ['createModal','editModal','detailModal'];
     const modals = modalIds.map(id => document.getElementById(id));
-    function openModal(modal) { if (modal) { modal.hidden = false; document.body.classList.add('um-modal-open'); } }
-    function closeModal(modal) { if (modal) { modal.hidden = true; if (!modals.some(m => !m.hidden)) document.body.classList.remove('um-modal-open'); } }
+    let previousFocus = null;
+    function openModal(modal) {
+        if (!modal) return;
+        previousFocus = document.activeElement;
+        modal.hidden = false;
+        document.body.classList.add('um-modal-open');
+        const body = modal.querySelector('.am-form-body');
+        if (body) body.scrollTop = 0;
+        modal.querySelector('.am-modal-close')?.focus();
+    }
+    function closeModal(modal) {
+        if (!modal || modal.hidden) return;
+        modal.hidden = true;
+        if (!modals.some(m => !m.hidden)) document.body.classList.remove('um-modal-open');
+        previousFocus?.focus();
+    }
 
     // Validasi di dalam modal: tampilkan warning dan arahkan pengguna ke kolom yang belum lengkap.
     document.querySelectorAll('.account-form').forEach(form => {
@@ -610,7 +671,19 @@ const modalIds = ['createModal','editModal','detailModal'];
     document.getElementById('openCreateModal')?.addEventListener('click', () => openModal(document.getElementById('createModal')));
     document.querySelectorAll('.js-close-modal').forEach(b => b.addEventListener('click', () => closeModal(b.closest('.um-modal-backdrop'))));
     modals.forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m); }));
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') modals.forEach(closeModal); });
+    document.addEventListener('keydown', e => {
+        const activeModal = modals.find(m => !m.hidden);
+        if (!activeModal) return;
+        if (e.key === 'Escape') { closeModal(activeModal); return; }
+        if (e.key === 'Tab') {
+            const controls = Array.from(activeModal.querySelectorAll('button, a[href], input, select, textarea'))
+                .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+            if (!controls.length) return;
+            const first = controls[0], last = controls[controls.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+    });
 
     const tbody = document.getElementById('accountsTableBody');
     const allRows = tbody ? Array.from(tbody.querySelectorAll('tr[data-search]')) : [];
@@ -620,8 +693,18 @@ const modalIds = ['createModal','editModal','detailModal'];
     const month = document.getElementById('monthFilter');
     const monthWrap = document.getElementById('monthFilterWrap');
     const clearMonthFilter = document.getElementById('clearMonthFilter');
-    const syncMonthFilterState = () => monthWrap?.classList.toggle('has-value', Boolean(month.value));
-    month?.addEventListener('change', () => {
+    const monthLabel = document.getElementById('accountMonthLabel');
+    if (month.type !== 'month') monthWrap.classList.add('am-month-fallback');
+    const syncMonthFilterState = () => {
+        const value = month.value;
+        const valid = /^\d{4}-\d{2}$/.test(value) && Number(value.slice(5)) >= 1 && Number(value.slice(5)) <= 12;
+        monthWrap.classList.toggle('has-value', Boolean(value));
+        clearMonthFilter.hidden = !value;
+        monthLabel.textContent = valid
+            ? new Intl.DateTimeFormat('id-ID', {month:'short', year:'numeric', timeZone:'UTC'}).format(new Date(value + '-01T00:00:00Z'))
+            : 'Pilih Bulan';
+    };
+    month?.addEventListener('input', () => {
         syncMonthFilterState();
         page = 1;
         render();
@@ -637,6 +720,17 @@ const modalIds = ['createModal','editModal','detailModal'];
     const pagination = document.getElementById('accountPagination');
     const rowCount = document.getElementById('rowCount');
     let page = 1;
+    const stats = Array.from(document.querySelectorAll('[data-account-stat]'));
+    const reset = document.getElementById('resetAccountFilters');
+    stats.forEach(button => button.addEventListener('click', () => {
+        customer.value = button.dataset.accountStat;
+        page = 1;
+        render();
+    }));
+    reset.addEventListener('click', () => {
+        search.value = ''; customer.value = ''; sector.value = ''; month.value = '';
+        syncMonthFilterState(); page = 1; render();
+    });
     const filtered = () => allRows.filter(r =>
         (!search.value.trim() || r.dataset.search.includes(search.value.toLowerCase().trim())) &&
         (!customer.value || r.dataset.customer === customer.value) &&
@@ -654,15 +748,25 @@ const modalIds = ['createModal','editModal','detailModal'];
             tr.innerHTML = '<td colspan="10" class="um-empty">Tidak ada account yang cocok dengan filter.</td>';
             tbody.appendChild(tr);
         }
-        rowCount.textContent = `of ${rows.length} accounts`;
+        const start = rows.length ? (page - 1) * size + 1 : 0;
+        const end = Math.min(page * size, rows.length);
+        rowCount.textContent = `${start}–${end} dari ${rows.length} account`;
+        stats.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.accountStat === customer.value)));
         pagination.innerHTML = '';
         const add = (label, target, disabled, active) => {
             const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-            b.disabled = disabled; if (active) b.className = 'active';
+            b.disabled = disabled;
+            if (active) { b.className = 'active'; b.setAttribute('aria-current','page'); }
+            b.setAttribute('aria-label', label === '‹' ? 'Halaman sebelumnya' : label === '›' ? 'Halaman berikutnya' : 'Halaman ' + label);
             b.addEventListener('click', () => { page = target; render(); }); pagination.appendChild(b);
         };
         add('‹', page - 1, page <= 1, false);
-        for (let n = 1; n <= pages; n++) add(String(n), n, false, n === page);
+        const pageNumbers = [...new Set([1, ...Array.from({length:5}, (_,i)=>page+i-2).filter(n=>n>1 && n<pages), pages])].sort((a,b)=>a-b);
+        let previous = 0;
+        pageNumbers.forEach(n => {
+            if (previous && n > previous + 1) { const dots = document.createElement('span'); dots.textContent = '…'; pagination.appendChild(dots); }
+            add(String(n), n, false, n === page); previous = n;
+        });
         add('›', page + 1, page >= pages, false);
     }
     [search, customer, sector, pageSize].forEach(el => {
@@ -692,9 +796,19 @@ const modalIds = ['createModal','editModal','detailModal'];
             const sectorIndex = visibleFields.findIndex(([label]) => label === 'Sektor Usaha');
             visibleFields.splice(sectorIndex + 1, 0, ['Sektor Usaha Lainnya','business_sector_other']);
         }
-        document.getElementById('detailAccountContent').innerHTML = visibleFields.map(([label,key]) =>
-            `<div class="um-detail-item ${key === 'full_address' ? 'um-full' : ''}"><span>${esc(label)}</span><strong>${esc(detailAccount[key] || '-')}</strong></div>`
-        ).join('') + `<div class="um-detail-item um-full"><span>Dokumen NPWP</span>${a.npwp_file ? `<a class="um-document-link" href="uploads/npwp/${encodeURIComponent(a.npwp_file)}" target="_blank" rel="noopener">Lihat Dokumen NPWP</a>` : '<strong>-</strong>'}</div>`;
+        const groups = [
+            ['Informasi Perusahaan', ['created_at_display','assigned_sales_name','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','full_address']],
+            ['Potensi & Sumber Customer',['annual_purchase_potential','current_supplier','lead_source','reference_name']],
+            ['Informasi PIC',['pic_name','pic_phone','pic_email']],
+            ['Dokumen Perusahaan',['npwp']]
+        ];
+        const detailRow = (label, value) => `<div class="am-detail-row"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+        document.getElementById('detailAccountContent').innerHTML =
+            `<div class="am-detail-identity"><span>Customer ID</span><strong>${esc(a.customer_id || '—')}</strong></div>` +
+            groups.map(([title, keys]) => `<section class="am-form-section"><h3>${esc(title)}</h3><dl class="am-detail-list">` +
+                visibleFields.filter(([label,key]) => keys.includes(key)).map(([label,key]) => detailRow(label,esc(detailAccount[key] || '—'))).join('') +
+                (title === 'Dokumen Perusahaan' ? detailRow('Dokumen NPWP',a.npwp_file ? `<a class="um-document-link" href="uploads/npwp/${encodeURIComponent(a.npwp_file)}" target="_blank" rel="noopener">Lihat Dokumen NPWP</a>` : '—') : '') +
+                '</dl></section>').join('');
         openModal(document.getElementById('detailModal'));
     }));
 
@@ -743,10 +857,14 @@ const modalIds = ['createModal','editModal','detailModal'];
     }));
 
     document.getElementById('exportAccounts')?.addEventListener('click', () => {
-        const headers = ['Customer ID','Tanggal Input (WIB)','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Lead Source','Nama Referensi','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
-        const keys = ['customer_id','created_at','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','assigned_to','full_address','pic_name','pic_phone','pic_email','npwp'];
+        const headers = ['Customer ID','Tanggal Input (WIB)','Nama Perusahaan, Badan Usaha','Tipe Customer','Sektor Usaha','Sektor Usaha Lainnya','Jenis Usaha','Kota','Provinsi','Potensi Pembelian Tahunan','Kompetitor Saat Ini','Lead Source','Nama Referensi','Sales','Alamat Lengkap','Nama PIC','Nomor HP PIC','Email PIC','NPWP'];
+        const keys = ['customer_id','created_at','company_business_type','customer_type','business_sector','business_sector_other','business_type_detail','city','province','annual_purchase_potential','current_supplier','lead_source','reference_name','assigned_sales_name','full_address','pic_name','pic_phone','pic_email','npwp'];
         const csv = [headers, ...filtered().map(r => { const a = JSON.parse(r.querySelector('.js-detail-account').dataset.account || '{}'); return keys.map(k => k === 'company_business_type' ? [a.company_name, a.business_type].filter(Boolean).join(', ') : (a[k] || '')); })]
-            .map(row => row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+            .map(row => row.map(v => {
+                let cell = String(v ?? '');
+                if (/^[\t\r\n]|^\s*[=+@-]/.test(cell)) cell = "'" + cell;
+                return '"' + cell.replace(/"/g, '""') + '"';
+            }).join(',')).join('\r\n');
         const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'}));
         const a = document.createElement('a'); a.href = url; a.download = 'aim-pss-accounts.csv'; a.click(); URL.revokeObjectURL(url);
     });
