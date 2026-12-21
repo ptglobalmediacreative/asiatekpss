@@ -31,10 +31,11 @@ $summary=['Pending'=>0,'Overdue'=>0,'Complete'=>0];foreach($rows as $row){$summa
 act_head('Sales Activity');
 ?>
 
-<div class="um-heading"><span class="eyebrow">SALES MANAGEMENT</span><h1>Sales Activity</h1><p>Kelola aktivitas dan perkembangan prospek customer.</p></div>
+<div class="act-page">
+<div class="um-heading act-heading"><h1>Sales Activity</h1><p>Kelola aktivitas dan perkembangan prospek customer.</p></div>
 <?php if($error):?><div class="um-notice error"><?=act_h($error)?></div><?php endif;?>
 <div class="act-summary" aria-label="Ringkasan aktivitas">
-<?php foreach(['Total Activity'=>count($rows)]+$summary as $label=>$count):?><button type="button" class="act-stat <?=act_h(strtolower(explode(' ',$label)[0]))?>" data-stat="<?=act_h($label==='Total Activity'?'':$label)?>" aria-pressed="<?=$label==='Total Activity'?'true':'false'?>"><span><?=act_h($label)?></span><strong><?=$count?></strong><small><?=$label==='Total Activity'?'Semua aktivitas':'Lihat aktivitas'?></small></button><?php endforeach;?>
+<?php foreach(['Total Activity'=>count($rows)]+$summary as $label=>$count):?><button type="button" class="act-stat <?=act_h(strtolower(explode(' ',$label)[0]))?>" data-stat="<?=act_h($label==='Total Activity'?'':$label)?>" aria-pressed="<?=$label==='Total Activity'?'true':'false'?>"><span><?=act_h($label)?></span><strong><?=number_format($count,0,',','.')?></strong><small><?=$label==='Total Activity'?'Semua aktivitas':'Lihat aktivitas'?></small></button><?php endforeach;?>
 </div><section class="um-users-card act-panel"><div class="act-panel-heading"><div><h2>Daftar Sales Activity</h2><p>Status mengikuti aktivitas terakhir · WIB</p></div><button type="button" class="act-reset" id="resetFilters">Reset Filter</button></div><div class="um-toolbar act-toolbar"><div class="act-filters"><label class="um-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="search" type="search" aria-label="Cari aktivitas" placeholder="Cari aktivitas atau perusahaan..."></label>
 <div class="act-month"><label for="activityMonth" id="activityMonthLabel">Pilih Bulan</label><input type="month" id="activityMonth" aria-label="Pilih Bulan"><button type="button" id="clearActivityMonth" aria-label="Hapus filter bulan" title="Hapus filter bulan">×</button></div>
 <select class="um-filter" id="prospectFilter" aria-label="Filter prospek"><option value="">Semua Prospek</option><?php foreach($prospects as $v):?><option value="<?=act_h($v)?>"><?=act_h($v)?></option><?php endforeach;?></select>
@@ -66,4 +67,5 @@ document.getElementById('clearActivityMonth').addEventListener('click',()=>{filt
 document.querySelectorAll('[data-stat]').forEach(b=>b.addEventListener('click',()=>{filters[3].value=b.dataset.stat;applyActivityFilters();}));
 document.getElementById('resetFilters').addEventListener('click',()=>{filters.forEach(el=>el.value='');applyActivityFilters();});
 applyActivityFilters();</script>
+</div>
 <?php act_end(); ?>
