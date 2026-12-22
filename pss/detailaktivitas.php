@@ -14,7 +14,17 @@ if (!$r) {
 $q = $pdo->prepare('SELECT pic_phone FROM accounts WHERE id=?');
 $q->execute([$r['account_id']]);
 $mobile = $q->fetchColumn();
-$types = ['Perkenalan', 'Visit/Meeting', 'Prospecting', 'Negosiasi', 'Kontrak', 'Delivery Order', 'After Sales'];
+// Mapping yang sama dengan Sales Activity dan SQL backfill.
+$prospectByType = [
+    'Perkenalan' => 'Suspect',
+    'Visit/Meeting' => 'Suspect',
+    'Prospecting' => 'Prospect',
+    'Negosiasi' => 'Hot Prospect',
+    'Kontrak' => 'Hot Prospect',
+    'Delivery Order' => 'Deal',
+    'After Sales' => 'Deal',
+];
+$types = array_keys($prospectByType);
 $canWrite = $all || (int) $r['sales_id'] === $uid || in_array((int) $r['sales_id'], $visible, true);
 $err = '';
 $success = $_SESSION['activity_log_flash'] ?? '';
@@ -248,9 +258,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             throw new InvalidArgumentException('Aksi tidak diizinkan.');
         }
-        $pdo->prepare('UPDATE sales_activities SET last_activity=COALESCE(
+        // Sinkronkan prospek dari log terakhir, bukan dari log yang baru di-complete.
+        // Lock induk di atas menjaga perubahan log dan prospek dalam satu transaksi.
+        $latest = $pdo->prepare('SELECT activity_type FROM sales_activity_logs
+            WHERE activity_id=? ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE');
+        $latest->execute([$id]);
+        $latestType = (string) $latest->fetchColumn();
+        $prospectType = $prospectByType[$latestType] ?? 'Suspect';
+        $pdo->prepare('UPDATE sales_activities SET prospect_type=?, last_activity=COALESCE(
             (SELECT MAX(COALESCE(completed_at,created_at)) FROM sales_activity_logs WHERE activity_id=?),created_at)
-            WHERE id=?')->execute([$id, $id]);
+            WHERE id=?')->execute([$prospectType, $id, $id]);
         $pdo->commit();
         $_SESSION['activity_log_flash'] = $flash;
         header('Location: detailaktivitas.php?id=' . $id);
@@ -264,6 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $logs = [];
+$currentProspect = $r['prospect_type'] ?? 'Suspect';
 $attachments = [];
 $attachmentsReady = true;
 $logsReady = true;
@@ -274,6 +292,7 @@ try {
         WHERE l.activity_id=? ORDER BY l.created_at DESC,l.id DESC");
     $q->execute([$id]);
     $logs = $q->fetchAll();
+    $currentProspect = $prospectByType[$logs[0]['activity_type'] ?? ''] ?? 'Suspect';
     foreach ($logs as &$log) {
         $log['status'] = $log['status'] === 'Complete' ? 'Complete' :
             (!empty($log['due_date']) && $log['due_date'] < date('Y-m-d') ? 'Overdue' : 'Pending');
@@ -476,6 +495,10 @@ body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
                     <dd><?= logtext($key === 'mobile' ? ($mobile ?: null) : ($r[$key] ?? null)) ?></dd>
                 </div>
                 <?php endforeach; ?>
+                <div class="ad-field">
+                    <dt>Jenis Prospek</dt>
+                    <dd><?= logtext($currentProspect) ?></dd>
+                </div>
             </dl>
         </div>
     </section>
