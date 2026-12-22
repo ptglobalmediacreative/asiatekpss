@@ -212,10 +212,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!in_array($type, $types, true) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $time)) {
                 throw new InvalidArgumentException('Jenis aktivitas atau waktu tidak valid.');
             }
+            // Request Quotation hanya berlaku untuk Prospecting.
+            // Tipe lain selalu disimpan NULL, walaupun nilai dikirim lewat POST.
+            $requestQuotation = null;
+            if ($type === 'Prospecting') {
+                $requestQuotation = logval('request_quotation');
+                if (!in_array($requestQuotation, ['Yes', 'No'], true)) {
+                    throw new InvalidArgumentException('Pilih Request Quotation (Yes / No) untuk aktivitas Prospecting.');
+                }
+            }
             $pdo->prepare('INSERT INTO sales_activity_logs
-                (activity_id,sales_id,created_at,subject,activity_type,activity_time,location,contact_person,contact_position,description,due_date)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute([
-                $id, $uid, $now, $subject, $type, $time, $location, $pic, $position,
+                (activity_id,sales_id,created_at,subject,activity_type,request_quotation,activity_time,location,contact_person,contact_position,description,due_date)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                $id, $uid, $now, $subject, $type, $requestQuotation, $time, $location, $pic, $position,
                 logval('description'), logdate(logval('due_date'))
             ]);
             $flash = 'Aktivitas berhasil ditambahkan.';
@@ -426,6 +435,9 @@ act_head('Detail Aktivitas');
 .ad-form-grid .ad-full {grid-column:1/-1}
 .ad-form-grid label {display:block;font-weight:650;font-size:13px;line-height:1.45;min-width:0}
 .ad-form-grid label em {color:#b42318;font-style:normal}
+.ad-form-grid label.ad-quotation-field[hidden] {display:none!important}
+.ad-table .ad-quotation-text {display:block;font-size:11px;font-weight:550;color:var(--ad-muted);margin-top:4px}
+.ad-table .ad-quotation-text.is-yes {color:#216b43;font-weight:650}
 .ad-form-grid :is(input,select,textarea) {display:block;width:100%;min-width:0;border:1px solid #929ca9;border-radius:7px;background:#fff;color:var(--ad-ink);font-size:13px;font-weight:400;min-height:44px;padding:10px 12px;margin-top:7px;box-shadow:none}
 .ad-form-grid textarea{min-height:105px;resize:vertical;line-height:1.6}
 .ad-form-grid :is(input,select,textarea):hover {border-color:#657082}
@@ -527,7 +539,7 @@ body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
                     <tr>
                         <td><?= logfmt($l['created_at'], 'd-m-Y') ?><span class="ad-secondary"><?= logfmt($l['created_at'], 'H:i') ?> WIB</span></td>
                         <td><?= logtext($l['subject']) ?><?php if ($files): ?><span class="ad-paper-note"><?= adIcon('clip') ?> <?= count($files) ?> lampiran</span><?php endif; ?></td>
-                        <td><?= logtext($l['activity_type']) ?></td>
+                        <td><?= logtext($l['activity_type']) ?><?php if ($l['activity_type'] === 'Prospecting'): ?><span class="ad-quotation-text <?= ($l['request_quotation'] ?? null) === 'Yes' ? 'is-yes' : '' ?>">Request Quotation: <?= logtext($l['request_quotation'] ?? 'Belum diisi') ?></span><?php endif; ?></td>
                         <td><?= logtext(substr((string) $l['activity_time'], 0, 5)) ?> WIB</td>
                         <td><?= logtext($l['location']) ?></td>
                         <td><?= logtext($l['contact_person']) ?><?php if (!empty($l['contact_position'])): ?><span class="ad-secondary"><?= act_h($l['contact_position']) ?></span><?php endif; ?></td>
@@ -558,8 +570,18 @@ body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
                     <div class="ad-form-grid">
                         <label>Tanggal Input<input readonly value="<?= act_h(date('d-m-Y H:i') . ' WIB') ?>"></label>
                         <label>Subject <em>*</em><input name="subject" required maxlength="255" placeholder="Contoh: Visit customer" value="<?= adRetry('add',0,'subject') ?>"></label>
-                        <label>Jenis Aktivitas <em>*</em><select name="activity_type" required><option value="">Pilih jenis aktivitas</option><?php foreach ($types as $t): ?><option value="<?= act_h($t) ?>" <?= $retryAction === 'add' && logval('activity_type') === $t ? 'selected' : '' ?>><?= act_h($t) ?></option><?php endforeach; ?></select></label>
+                        <label>Jenis Aktivitas <em>*</em><select id="adActivityType" name="activity_type" required><option value="">Pilih jenis aktivitas</option><?php foreach ($types as $t): ?><option value="<?= act_h($t) ?>" <?= $retryAction === 'add' && logval('activity_type') === $t ? 'selected' : '' ?>><?= act_h($t) ?></option><?php endforeach; ?></select></label>
                         <label>Waktu (WIB) <em>*</em><input type="time" name="activity_time" required value="<?= adRetry('add',0,'activity_time') ?>"></label>
+                        <?php $showQuotation = $retryAction === 'add' && logval('activity_type') === 'Prospecting'; ?>
+                        <label id="adQuotationField" class="ad-full ad-quotation-field" <?= $showQuotation ? '' : 'hidden' ?>>
+                            Request Quotation <em>*</em>
+                            <select id="adRequestQuotation" name="request_quotation" <?= $showQuotation ? 'required' : 'disabled' ?>>
+                                <option value="">Pilih Yes atau No</option>
+                                <?php foreach (['Yes', 'No'] as $answer): ?>
+                                    <option value="<?= act_h($answer) ?>" <?= $showQuotation && logval('request_quotation') === $answer ? 'selected' : '' ?>><?= act_h($answer) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
                         <label class="ad-full">Lokasi <em>*</em><input name="location" required maxlength="255" value="<?= adRetry('add',0,'location') ?>" placeholder="Alamat atau lokasi aktivitas"></label>
                         <label>PIC Ditemui/Dihubungi <em>*</em><input name="contact_person" required maxlength="255" value="<?= adRetry('add',0,'contact_person') ?>" placeholder="Nama PIC"></label>
                         <label>Jabatan <em>*</em><input name="contact_position" required maxlength="255" value="<?= adRetry('add',0,'contact_position') ?>" placeholder="Contoh: Purchasing Manager"></label>
@@ -591,6 +613,9 @@ body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
                         elseif ($k === 'due_date') echo logfmt($l[$k], 'd-m-Y');
                         else echo logtext($l[$k] ?? null);
                     ?></dd></div>
+                    <?php if ($k === 'activity_type' && $l['activity_type'] === 'Prospecting'): ?>
+                    <div class="ad-detail-item"><dt>Request Quotation</dt><dd><?= logtext($l['request_quotation'] ?? 'Belum diisi') ?></dd></div>
+                    <?php endif; ?>
                     <?php endforeach; ?>
                 </dl>
             </section>
@@ -668,6 +693,23 @@ body:has(.ad-page .ad-dialog[open]) {overflow:hidden}
 (() => {
     const page = document.querySelector('.ad-page');
     if (!page) return;
+
+    // Kolom hanya aktif dan wajib jika Jenis Aktivitas = Prospecting.
+    const activityType = document.getElementById('adActivityType');
+    const quotationField = document.getElementById('adQuotationField');
+    const quotationSelect = document.getElementById('adRequestQuotation');
+    if (activityType && quotationField && quotationSelect) {
+        const syncQuotation = () => {
+            const isProspecting = activityType.value === 'Prospecting';
+            quotationField.hidden = !isProspecting;
+            quotationSelect.disabled = !isProspecting;
+            quotationSelect.required = isProspecting;
+            if (!isProspecting) quotationSelect.value = '';
+        };
+        activityType.addEventListener('change', syncQuotation);
+        syncQuotation();
+    }
+
     page.addEventListener('click', event => {
         const opener = event.target.closest('[data-ad-open]');
         if (opener) {
